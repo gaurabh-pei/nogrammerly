@@ -75,6 +75,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSTableViewDataSource,
     }
 
     func applicationWillTerminate(_ notification: Notification) {
+        systemAssistant.releaseEnhancedUserInterface()
         HarperEngine.shared?.stop()
     }
 
