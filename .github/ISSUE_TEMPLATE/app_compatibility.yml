@@ -1,0 +1,55 @@
+name: App compatibility report
+description: Tell us how Nogrammerly behaves in an app you use, whether it works or not
+title: "Compatibility: <app name> on <Mac / Windows / iPhone>"
+labels: [compatibility]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks! "It works" reports are just as useful as problem reports. They go into [docs/COMPATIBILITY.md](https://github.com/gaurabh-pei/nogrammerly/blob/main/docs/COMPATIBILITY.md).
+        Please don't paste any private text you typed.
+  - type: input
+    id: app
+    attributes:
+      label: App and version
+      placeholder: e.g. Microsoft Teams 25.1, Outlook (new), Brave 1.84
+    validations:
+      required: true
+  - type: dropdown
+    id: platform
+    attributes:
+      label: Platform
+      options: ["Mac", "Windows", "iPhone or iPad"]
+    validations:
+      required: true
+  - type: input
+    id: os
+    attributes:
+      label: OS version and device
+      placeholder: e.g. macOS 26.1 on M2 MacBook Air
+    validations:
+      required: true
+  - type: dropdown
+    id: underlines
+    attributes:
+      label: Underlines (or chips on iPhone)
+      options: ["Appear in the right place", "Appear in the wrong place", "Don't appear", "Didn't check"]
+    validations:
+      required: true
+  - type: dropdown
+    id: replace
+    attributes:
+      label: Replace from the right-click menu or field button
+      options: ["Works, and undo works too", "Works, but undo doesn't", "Doesn't work", "Didn't check"]
+    validations:
+      required: true
+  - type: dropdown
+    id: rewrite
+    attributes:
+      label: Rewrite
+      options: ["Works", "Doesn't work", "No AI on this device", "Didn't check"]
+  - type: textarea
+    id: notes
+    attributes:
+      label: Anything else?
+      description: Where it went wrong, screenshots with your own text blurred, or a workaround you found.

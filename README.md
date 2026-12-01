@@ -18,14 +18,25 @@ Powered by the AI built into your device: Apple Intelligence on Mac and iPhone, 
 
 <p align="center">
   <a href="https://github.com/gaurabh-pei/nogrammerly/releases/latest/download/Nogrammerly-Installer.dmg"><img src="Assets/readme/download-mac.svg" width="270" alt="Download for Mac (.dmg)"></a>
-  <a href="https://github.com/gaurabh-pei/nogrammerly/releases/download/v1.2.0-beta.1/Nogrammerly-Windows-x64.zip"><img src="Assets/readme/download-windows-x64.svg" width="270" alt="Download for Windows x64 (.zip, beta)"></a>
-  <a href="https://github.com/gaurabh-pei/nogrammerly/releases/download/v1.2.0-beta.1/Nogrammerly-Windows-arm64.zip"><img src="Assets/readme/download-windows-arm64.svg" width="270" alt="Download for Windows on Arm (.zip, beta)"></a>
+  <a href="https://github.com/gaurabh-pei/nogrammerly/releases/latest/download/Nogrammerly-Windows-x64.zip"><img src="Assets/readme/download-windows-x64.svg" width="270" alt="Download for Windows x64 (.zip, beta)"></a>
+  <a href="https://github.com/gaurabh-pei/nogrammerly/releases/latest/download/Nogrammerly-Windows-arm64.zip"><img src="Assets/readme/download-windows-arm64.svg" width="270" alt="Download for Windows on Arm (.zip, beta)"></a>
   <a href="https://github.com/gaurabh-pei/nogrammerly/releases/latest/download/Nogrammerly-iOS-unsigned.ipa"><img src="Assets/readme/download-iphone.svg" width="270" alt="Download for iPhone and iPad (.ipa to sideload, beta)"></a>
 </p>
 
 <p align="center"><sub>Each button starts the download straight away. Mac: 4 MB · Windows: about 110 MB · iPhone: 3 MB (<a href="#iphone-install">how to install</a>) · <a href="https://github.com/gaurabh-pei/nogrammerly/releases">All releases</a> · <a href="#install">Install steps</a> · <a href="#how-it-works">How it works</a> · <a href="CONTRIBUTING.md">Contribute</a></sub></p>
 
 <p align="center"><img src="Assets/demo.gif" width="820" alt="Nogrammerly fixing spelling and wordiness with a right-click, then rewriting the message in a professional tone"></p>
+
+### At a glance
+
+| | 🍎 Mac | 🪟 Windows (beta) | 📱 iPhone/iPad (beta) |
+|---|---|---|---|
+| Works straight away | Spelling, grammar and style checks | Spelling and style checks | Spelling and style checks |
+| Also needs | macOS 26+ with Apple Intelligence for AI proofreading and rewrites | A Copilot+ PC with Developer Mode on for AI (Phi Silica) | Apple Intelligence for grammar and rewrites |
+| One-time setup | Allow it in **Privacy & Security** (not notarized yet), then grant **Accessibility** | **More info › Run anyway** (not code-signed yet) | Sideload with your Apple ID, then turn on the keyboard |
+| Runs on | macOS 14+, Apple silicon | Windows 10 2004+ or 11, x64 or Arm | iOS 26+ |
+
+Does it work in the app you use? See the [app compatibility list](docs/COMPATIBILITY.md), and [tell us](https://github.com/gaurabh-pei/nogrammerly/issues/new?template=app_compatibility.yml) if your app isn't there.
 
 ---
 
@@ -137,8 +148,8 @@ Nogrammerly appears in the Dock and Command-Tab by default. The ✦ menu-bar ico
 ### 🪟 Windows (beta)
 
 1. Download the zip for your PC. The download starts straight away.
-   - **[Nogrammerly-Windows-x64.zip](https://github.com/gaurabh-pei/nogrammerly/releases/download/v1.2.0-beta.1/Nogrammerly-Windows-x64.zip)** (about 110 MB) for most Intel and AMD PCs.
-   - **[Nogrammerly-Windows-arm64.zip](https://github.com/gaurabh-pei/nogrammerly/releases/download/v1.2.0-beta.1/Nogrammerly-Windows-arm64.zip)** (about 110 MB) for Arm PCs, such as Snapdragon Copilot+ PCs.
+   - **[Nogrammerly-Windows-x64.zip](https://github.com/gaurabh-pei/nogrammerly/releases/latest/download/Nogrammerly-Windows-x64.zip)** (about 110 MB) for most Intel and AMD PCs.
+   - **[Nogrammerly-Windows-arm64.zip](https://github.com/gaurabh-pei/nogrammerly/releases/latest/download/Nogrammerly-Windows-arm64.zip)** (about 110 MB) for Arm PCs, such as Snapdragon Copilot+ PCs.
 2. Extract it and double-click **Install.cmd**. If Windows says "Windows protected your PC", click **More info › Run anyway**. The app isn't code-signed yet.
 3. Look for the ✦ icon near the clock.
 

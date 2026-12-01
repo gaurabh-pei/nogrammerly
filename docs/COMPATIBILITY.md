@@ -1,0 +1,47 @@
+# App compatibility
+
+Nogrammerly works in another app only as well as that app describes its text to the operating system (macOS Accessibility, Windows UI Automation). This list says what has actually been checked, and by whom. If an app isn't listed, nobody has reported on it yet.
+
+**Tried it in an app?** [Send a compatibility report](https://github.com/gaurabh-pei/nogrammerly/issues/new?template=app_compatibility.yml). Reports that say "it works" are as useful as bug reports.
+
+Legend: ✅ works · ⚠️ works with a workaround or partly · ❌ doesn't work yet · ❓ not tested yet
+
+## 🍎 Mac
+
+| App | Underlines | Replace | Rewrite | Notes | Source |
+|---|---|---|---|---|---|
+| TextEdit | ✅ | ✅ | ✅ | The reference app for end-to-end testing. | Maintainer |
+| Slack (4.52) | ❓ | ❓ | ❓ | Its message field exposes everything Nogrammerly needs (text, selection, on-screen position, writable selection) once `AXManualAccessibility` is set, which Nogrammerly does. The full flow hasn't been confirmed yet. | Maintainer (inspection only) |
+| Terminal | n/a | n/a | n/a | Read-only scrollback is skipped on purpose. | Maintainer |
+| Brave | ❌ | ❌ | ❌ | Stays on "Watching for a text field…". Chromium browsers build their accessibility tree lazily. Possible workaround: turn on native accessibility API support at `brave://accessibility`. Fix tracked in [#21](https://github.com/gaurabh-pei/nogrammerly/issues/21). | [Discussion #2](https://github.com/gaurabh-pei/nogrammerly/discussions/2) |
+| Microsoft Teams | ❓ | ❓ | ❓ | Help wanted: [#17](https://github.com/gaurabh-pei/nogrammerly/issues/17) | |
+| Microsoft Outlook | ❓ | ❓ | ❓ | Help wanted: [#17](https://github.com/gaurabh-pei/nogrammerly/issues/17) | |
+| Apple Mail | ❓ | ❓ | ❓ | Help wanted: [#18](https://github.com/gaurabh-pei/nogrammerly/issues/18) | |
+| Notes | ❓ | ❓ | ❓ | Help wanted: [#18](https://github.com/gaurabh-pei/nogrammerly/issues/18) | |
+| Zoom (chat) | ❓ | ❓ | ❓ | | |
+| Google Chrome, Arc, Edge | ❓ | ❓ | ❓ | Probably the same as Brave. | |
+| Safari | ❓ | ❓ | ❓ | Help wanted: [#18](https://github.com/gaurabh-pei/nogrammerly/issues/18) | |
+| Sublime Text | ❓ | ❓ | ❓ | | |
+| Discord, VS Code | ❓ | ❓ | ❓ | Electron, so they should behave like Slack. | |
+
+If underlines are missing but the field button shows a count, the app reports its text but not where the text is on screen. You can still apply every suggestion from the field button or the ✦ menu-bar icon.
+
+## 🪟 Windows
+
+| App | Underlines | Replace | Rewrite | Notes | Source |
+|---|---|---|---|---|---|
+| Notepad | ✅ | ✅ | n/a | Covered by a live UI Automation test in CI. Rewrite needs a Copilot+ PC. | CI |
+| WordCraft | ❌ | ❌ | ❌ | | [Discussion #4](https://github.com/gaurabh-pei/nogrammerly/discussions/4) |
+| Microsoft Teams | ❓ | ❓ | ❓ | Help wanted: [#17](https://github.com/gaurabh-pei/nogrammerly/issues/17) | |
+| Outlook (new and classic) | ❓ | ❓ | ❓ | | |
+| Word | ❓ | ❓ | ❓ | | |
+| Slack | ❓ | ❓ | ❓ | | |
+
+## 📱 iPhone and iPad
+
+The keyboard works in any app that allows third-party keyboards. iOS always switches to the system keyboard for password and phone-number fields, and some apps block third-party keyboards altogether.
+
+| App | Fix chips | Rewrite | Notes | Source |
+|---|---|---|---|---|
+| Nogrammerly editor | ✅ | ✅ | | Maintainer, real iPhone 15 Pro |
+| Messages, Mail, Notes, Slack, WhatsApp | ❓ | ❓ | Some apps share only the current paragraph with keyboards. | |

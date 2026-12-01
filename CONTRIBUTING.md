@@ -2,7 +2,24 @@
 
 Thanks for helping make Nogrammerly better! Issues and pull requests are welcome.
 
+## No code needed: test it in your app
+
+The most useful thing you can do is try Nogrammerly in the apps you write in every day and [send a compatibility report](https://github.com/gaurabh-pei/nogrammerly/issues/new?template=app_compatibility.yml). It takes about two minutes, and "it works" is a useful answer. Reports go into the [compatibility list](docs/COMPATIBILITY.md), which shows which apps still need testing.
+
+Also tell us if something nearly made you give up during setup, in the [setup feedback discussion](https://github.com/gaurabh-pei/nogrammerly/discussions/16).
+
+## Good first contributions
+
+Issues that are small and well described are labelled [**good first issue**](https://github.com/gaurabh-pei/nogrammerly/issues?q=is%3Aissue+is%3Aopen+label%3A%22good+first+issue%22). Bigger ones where help is welcome are labelled [**help wanted**](https://github.com/gaurabh-pei/nogrammerly/issues?q=is%3Aissue+is%3Aopen+label%3A%22help+wanted%22). Comment on an issue before you start, so two people don't do the same work.
+
+- **Style rules.** Add phrase rules to `styleRules` in `Sources/NogrammerlyCore/WritingEngine.swift`, with a test in `Tests/NogrammerlyTests/WritingEngineTests.swift`. The rules are shared by the Mac and iPhone apps.
+- **App compatibility fixes.** Cross-app reading, underlines and replacement on the Mac live in `Sources/Nogrammerly/SystemWritingAssistant.swift`.
+- **Docs.** If a setup step confused you, a pull request that makes it clearer is very welcome.
+- **Localization.** The rule-based checks are English-only today.
+
 ## Getting started
+
+### Mac
 
 ```bash
 ./script/create_signing_identity.sh   # once: keeps the Accessibility permission across rebuilds
@@ -12,11 +29,10 @@ swift test                            # run the tests
 
 You only need the Xcode Command Line Tools; full Xcode isn't required. AI features need macOS 26+ with Apple Intelligence turned on.
 
-## Good first contributions
+### iPhone and Windows
 
-- **App compatibility.** Try Nogrammerly in an app you use and report (or fix) cases where underlines are misplaced or replacements fail. Please include the app name and version.
-- **Style rules.** Add phrase rules to `styleRules` in `Sources/Nogrammerly/WritingEngine.swift`, with a test in `Tests/NogrammerlyTests`.
-- **Localization.** The rule-based checks are English-only today.
+- iPhone and iPad: see [iOS/README.md](iOS/README.md). You need full Xcode 26+.
+- Windows: see [windows/README.md](windows/README.md#build-from-source). You need Windows and .NET 10.
 
 ## Guidelines
 
