@@ -32,10 +32,10 @@ If underlines are missing but the field button shows a count, the app reports it
 |---|---|---|---|---|---|
 | Notepad | ✅ | ✅ | n/a | Covered by a live UI Automation test in CI. Rewrite needs a Copilot+ PC. | CI |
 | WordCraft | ❌ | ❌ | ❌ | | [Discussion #4](https://github.com/gaurabh-pei/nogrammerly/discussions/4) |
-| Microsoft Teams | ❓ | ❓ | ❓ | Help wanted: [#17](https://github.com/gaurabh-pei/nogrammerly/issues/17) | |
-| Outlook (new and classic) | ❓ | ❓ | ❓ | | |
-| Word | ❓ | ❓ | ❓ | | |
-| Slack | ❓ | ❓ | ❓ | | |
+| Microsoft Teams | ❓ | ❓ | ❓ | Help wanted: [#22](https://github.com/gaurabh-pei/nogrammerly/issues/22) | |
+| Outlook (new and classic) | ❓ | ❓ | ❓ | Help wanted: [#22](https://github.com/gaurabh-pei/nogrammerly/issues/22) | |
+| Word | ❓ | ❓ | ❓ | Help wanted: [#22](https://github.com/gaurabh-pei/nogrammerly/issues/22) | |
+| Slack | ❓ | ❓ | ❓ | Help wanted: [#22](https://github.com/gaurabh-pei/nogrammerly/issues/22) | |
 
 ## 📱 iPhone and iPad
 
