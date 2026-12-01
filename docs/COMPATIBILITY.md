@@ -15,7 +15,7 @@ Legend: ✅ works · ⚠️ works with a workaround or partly · ❌ doesn't wor
 | Terminal | n/a | n/a | n/a | Read-only scrollback is skipped on purpose. | Maintainer |
 | Brave | ❌ | ❌ | ❌ | Stays on "Watching for a text field…". Chromium browsers build their accessibility tree lazily. Possible workaround: turn on native accessibility API support at `brave://accessibility`. Fix tracked in [#21](https://github.com/gaurabh-pei/nogrammerly/issues/21). | [Discussion #2](https://github.com/gaurabh-pei/nogrammerly/discussions/2) |
 | Microsoft Teams | ❓ | ❓ | ❓ | Help wanted: [#17](https://github.com/gaurabh-pei/nogrammerly/issues/17) | |
-| Microsoft Outlook (16.115) | ✅ | ✅ | ✅ | Underlines in the right place; right-click › Replace, ⌘Z and Rewrite sentence work. Harper flags names and addresses in signatures ([#26](https://github.com/gaurabh-pei/nogrammerly/issues/26)). | Maintainer, 1 Dec 2026 |
+| Microsoft Outlook (16.115) | ✅ | ✅ | ✅ | Underlines in the right place; right-click › Replace, ⌘Z and Rewrite sentence work. Harper flags names and place names in signatures ([#26](https://github.com/gaurabh-pei/nogrammerly/issues/26)). | Maintainer, 1 Dec 2026 |
 | Apple Mail | ❓ | ❓ | ❓ | Help wanted: [#18](https://github.com/gaurabh-pei/nogrammerly/issues/18) | |
 | Notes | ❓ | ❓ | ❓ | Help wanted: [#18](https://github.com/gaurabh-pei/nogrammerly/issues/18) | |
 | Zoom (chat) | ❓ | ❓ | ❓ | | |
