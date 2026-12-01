@@ -23,7 +23,7 @@ Powered by the AI built into your device: Apple Intelligence on Mac and iPhone, 
   <a href="https://github.com/gaurabh-pei/nogrammerly/releases/latest/download/Nogrammerly-iOS-unsigned.ipa"><img src="Assets/readme/download-iphone.svg" width="270" alt="Download for iPhone and iPad (.ipa to sideload, beta)"></a>
 </p>
 
-<p align="center"><sub>Each button starts the download straight away. Mac: 4 MB · Windows: about 110 MB · iPhone: 3 MB (<a href="#iphone-install">how to install</a>) · <a href="https://github.com/gaurabh-pei/nogrammerly/releases">All releases</a> · <a href="#install">Install steps</a> · <a href="#how-it-works">How it works</a> · <a href="CONTRIBUTING.md">Contribute</a></sub></p>
+<p align="center"><sub>Each button starts the download straight away. Mac: 18 MB · Windows: about 110 MB · iPhone: 3 MB (<a href="#iphone-install">how to install</a>) · <a href="https://github.com/gaurabh-pei/nogrammerly/releases">All releases</a> · <a href="#install">Install steps</a> · <a href="#how-it-works">How it works</a> · <a href="CONTRIBUTING.md">Contribute</a></sub></p>
 
 <p align="center"><img src="Assets/demo.gif" width="820" alt="Nogrammerly fixing spelling and wordiness with a right-click, then rewriting the message in a professional tone"></p>
 
@@ -125,7 +125,7 @@ iOS doesn't let apps draw over other apps, so on iPhone and iPad Nogrammerly is 
 
 ### 🍎 Mac
 
-1. **[Download Nogrammerly-Installer.dmg](https://github.com/gaurabh-pei/nogrammerly/releases/latest/download/Nogrammerly-Installer.dmg)** (4 MB). The download starts straight away.
+1. **[Download Nogrammerly-Installer.dmg](https://github.com/gaurabh-pei/nogrammerly/releases/latest/download/Nogrammerly-Installer.dmg)** (18 MB). The download starts straight away.
 2. Open it and drag **Nogrammerly** into **Applications**.
 3. Open Nogrammerly from Applications. The app isn't notarized by Apple yet, so the first time, macOS will block it. Go to **System Settings › Privacy & Security**, scroll down and click **Open Anyway**. You only need to do this once.
 4. Follow the **Setup** window. It walks you through allowing Accessibility access and shows a live status for each step.
@@ -209,9 +209,9 @@ You need the Xcode Command Line Tools (Swift 5.10+). Full Xcode isn't required.
 swift test                           # run the engine and app tests (also run by GitHub Actions)
 ```
 
-#### Optional: Harper checker
+#### Harper checker
 
-[Harper](https://github.com/Automattic/harper) (Apache-2.0) is an open-source grammar checker that runs entirely on your Mac. Building with it bundles the pinned `harper-ls` release (about 59 MB) as a helper. The pinned build is Apple Silicon only (`aarch64-apple-darwin`), so bundle it on and for Apple Silicon Macs; on an Intel Mac, build without it and the app uses Apple's checker as before. Harper then replaces Apple's spelling and grammar checker as the main source of underlines, and Nogrammerly's own phrase rules and the on-device AI keep running as before.
+[Harper](https://github.com/Automattic/harper) (Apache-2.0) is an open-source grammar checker that runs entirely on your Mac. The downloadable Mac app includes it from version 1.5. To build it yourself, opt in as below. Building with it bundles the pinned `harper-ls` release (about 59 MB) as a helper. The pinned build is Apple Silicon only (`aarch64-apple-darwin`), so bundle it on and for Apple Silicon Macs; on an Intel Mac, build without it and the app uses Apple's checker as before. Harper then replaces Apple's spelling and grammar checker as the main source of underlines, and Nogrammerly's own phrase rules and the on-device AI keep running as before.
 
 ```bash
 NOGRAMMERLY_BUNDLE_HARPER=1 ./script/build_and_run.sh   # downloads and verifies harper-ls, then bundles it
