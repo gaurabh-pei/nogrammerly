@@ -31,7 +31,10 @@ tiffutil -cathidpicheck "$STAGING_DIR/background.png" "$STAGING_DIR/background@2
 # Build a writable image, lay out its Finder window, then compress it.
 hdiutil detach "/Volumes/$APP_NAME" -quiet -force >/dev/null 2>&1 || true
 # Leave headroom for the volume icon and Finder metadata added below; compression removes the slack.
-hdiutil create -volname "$APP_NAME" -srcfolder "$SOURCE_DIR" -fs HFS+ -format UDRW -size 64m -ov "$RW_DMG" >/dev/null
+# Size the writable image from its contents plus headroom for Finder's layout files and the volume icon
+# (a fixed size overflowed once harper-ls, about 59 MB, was bundled).
+SOURCE_MB=$(du -sm "$SOURCE_DIR" | cut -f1)
+hdiutil create -volname "$APP_NAME" -srcfolder "$SOURCE_DIR" -fs HFS+ -format UDRW -size "$((SOURCE_MB + 32))m" -ov "$RW_DMG" >/dev/null
 ATTACH_OUTPUT="$(hdiutil attach -readwrite -noverify -noautoopen "$RW_DMG")"
 DEVICE="$(awk '/Apple_HFS/ {print $1}' <<<"$ATTACH_OUTPUT")"
 MOUNT_POINT="$(awk -F'\t' '/Apple_HFS/ {print $NF}' <<<"$ATTACH_OUTPUT")"
