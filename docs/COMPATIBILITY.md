@@ -13,14 +13,13 @@ Legend: ✅ works · ⚠️ works with a workaround or partly · ❌ doesn't wor
 | TextEdit | ✅ | ✅ | ✅ | The reference app for end-to-end testing. | Maintainer |
 | Slack (4.53) | ❌ | ✅ | ✅ | The field button finds the message box, counts and lists issues, applies fixes (⌘Z works) and rewrites. No underlines: Slack now reports an empty rectangle for text positions ([#25](https://github.com/gaurabh-pei/nogrammerly/issues/25)). | Maintainer, 1 Dec 2026 |
 | Terminal | n/a | n/a | n/a | Read-only scrollback is skipped on purpose. | Maintainer |
-| Brave | ❌ | ❌ | ❌ | Stays on "Watching for a text field…". Chromium browsers build their accessibility tree lazily. Possible workaround: turn on native accessibility API support at `brave://accessibility`. Fix tracked in [#21](https://github.com/gaurabh-pei/nogrammerly/issues/21). | [Discussion #2](https://github.com/gaurabh-pei/nogrammerly/discussions/2) |
 | Microsoft Teams | ❓ | ❓ | ❓ | Help wanted: [#17](https://github.com/gaurabh-pei/nogrammerly/issues/17) | |
 | Microsoft Outlook (16.115) | ✅ | ✅ | ✅ | Underlines in the right place; right-click › Replace, ⌘Z and Rewrite sentence work. Harper flags names and place names in signatures ([#26](https://github.com/gaurabh-pei/nogrammerly/issues/26)). | Maintainer, 1 Dec 2026 |
 | Apple Mail | ❓ | ❓ | ❓ | Help wanted: [#18](https://github.com/gaurabh-pei/nogrammerly/issues/18) | |
 | Notes | ❓ | ❓ | ❓ | Help wanted: [#18](https://github.com/gaurabh-pei/nogrammerly/issues/18) | |
 | Zoom (chat) | ❓ | ❓ | ❓ | | |
-| Google Chrome | ❌ | ❌ | ❌ | Same as Brave: Chrome doesn't expose the focused field. In a test, asking Chrome for `AXEnhancedUserInterface` made it work fully (underlines and field button) until it was switched off again, so that's the likely fix ([#21](https://github.com/gaurabh-pei/nogrammerly/issues/21)). | Maintainer, 1 Dec 2026 |
-| Arc, Edge | ❓ | ❓ | ❓ | Chromium, so probably the same as Chrome. | |
+| Google Chrome | ✅ | ✅ | ❓ | From 1.5.1: underlines in the right place, right-click › Replace and ⌘Z work. Earlier versions didn't see Chrome's text fields at all ([#21](https://github.com/gaurabh-pei/nogrammerly/issues/21)). | Maintainer, 1 Dec 2026 |
+| Brave, Arc, Edge, Vivaldi, Opera | ❓ | ❓ | ❓ | Chromium browsers, handled the same way as Chrome from 1.5.1 but not tested yet. | Brave was reported in [Discussion #2](https://github.com/gaurabh-pei/nogrammerly/discussions/2) |
 | Safari | ✅ | ✅ | ❓ | Tested in a web page text area: underlines in the right place, right-click › Replace and ⌘Z work. The field button also appears on the address bar ([#27](https://github.com/gaurabh-pei/nogrammerly/issues/27)). | Maintainer, 1 Dec 2026 |
 | Sublime Text | ❓ | ❓ | ❓ | | |
 | Discord, VS Code | ❓ | ❓ | ❓ | Electron, so they should behave like Slack. | |

@@ -5,7 +5,7 @@ import Testing
 @Suite struct ChromiumAccessibilityTests {
     @Test(arguments: ["com.google.Chrome", "com.google.Chrome.canary", "com.brave.Browser", "com.brave.Browser.beta",
                       "com.microsoft.edgemac", "com.microsoft.edgemac.Dev", "company.thebrowser.Browser",
-                      "com.vivaldi.Vivaldi", "com.operasoftware.Opera", "org.chromium.Chromium"])
+                      "com.vivaldi.Vivaldi", "com.operasoftware.Opera", "com.operasoftware.OperaGX", "org.chromium.Chromium"])
     func chromiumBrowsersGetEnhancedUserInterface(bundleID: String) {
         #expect(SystemWritingAssistant.needsEnhancedUserInterface(bundleID: bundleID))
     }

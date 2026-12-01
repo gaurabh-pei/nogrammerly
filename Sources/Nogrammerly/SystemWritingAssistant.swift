@@ -13,7 +13,8 @@ final class SystemWritingAssistant: NSObject, NSMenuDelegate {
     private var permissionTimer: Timer?
     private var eventTap: CFMachPort?
     /// Apps whose AXEnhancedUserInterface Nogrammerly switched on; cleared again by `releaseEnhancedUserInterface()`.
-    private var enhancedApps = Set<pid_t>()
+    /// Keyed by PID but holding the app itself, so a reused PID never gets its flag changed.
+    private var enhancedApps: [pid_t: NSRunningApplication] = [:]
     private var swallowNextRightMouseUp = false
     /// Set by "Show <app> menu" so the replayed right-click reaches the app instead of opening our menu again.
     private var passNextRightClick = false
@@ -104,25 +105,31 @@ final class SystemWritingAssistant: NSObject, NSMenuDelegate {
         // detect through AXEnhancedUserInterface. The call reports kAXErrorNotImplemented but still takes effect,
         // so its result is ignored. The flag has side effects (slower window animations), so it is limited to
         // Chromium browsers and switched off again when everywhere mode stops.
-        if Self.needsEnhancedUserInterface(bundleID: app.bundleIdentifier) {
+        if Self.needsEnhancedUserInterface(bundleID: app.bundleIdentifier), enhancedApps[app.processIdentifier] == nil {
+            // If assistive tech (VoiceOver, another checker) already turned it on, it isn't ours to turn off later.
+            var current: AnyObject?
+            let alreadyOn = AXUIElementCopyAttributeValue(element, "AXEnhancedUserInterface" as CFString, &current) == .success
+                && (current as? Bool) == true
             AXUIElementSetAttributeValue(element, "AXEnhancedUserInterface" as CFString, kCFBooleanTrue)
-            enhancedApps.insert(app.processIdentifier)
+            if !alreadyOn { enhancedApps[app.processIdentifier] = app }
         }
     }
 
     /// Clears AXEnhancedUserInterface on every browser Nogrammerly set it on, so they don't keep paying for it.
+    /// Leaves it on while VoiceOver runs, because VoiceOver depends on it.
     func releaseEnhancedUserInterface() {
-        for pid in enhancedApps {
+        defer { enhancedApps.removeAll() }
+        guard !NSWorkspace.shared.isVoiceOverEnabled else { return }
+        for (pid, app) in enhancedApps where !app.isTerminated {
             AXUIElementSetAttributeValue(AXUIElementCreateApplication(pid), "AXEnhancedUserInterface" as CFString, kCFBooleanFalse)
         }
-        enhancedApps.removeAll()
     }
 
     /// Chromium-based browsers, matched by bundle ID prefix so beta, dev and canary channels are included.
     static func needsEnhancedUserInterface(bundleID: String?) -> Bool {
         guard let bundleID else { return false }
         let prefixes = ["com.google.Chrome", "org.chromium.Chromium", "com.brave.Browser", "com.microsoft.edgemac",
-                        "company.thebrowser.Browser", "com.vivaldi.Vivaldi", "com.operasoftware.Opera"]
+                        "company.thebrowser.Browser", "com.vivaldi.Vivaldi", "com.operasoftware.Opera", "com.operasoftware.OperaGX"]
         return prefixes.contains { bundleID == $0 || bundleID.hasPrefix($0 + ".") }
     }
 
