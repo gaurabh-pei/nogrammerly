@@ -30,7 +30,7 @@ If underlines are missing but the field button shows a count, the app reports it
 
 | App | Underlines | Replace | Rewrite | Notes | Source |
 |---|---|---|---|---|---|
-| Notepad | ✅ | ✅ | n/a | Covered by a live UI Automation test in CI. Rewrite needs a Copilot+ PC. | CI |
+| Notepad | ⚠️ | ✅ | ❓ | A live UI Automation test in CI reads the text, finds where it is on screen and replaces it. It doesn't check the drawn underlines. Rewrite uses Phi Silica on a Copilot+ PC and built-in rules otherwise; neither is confirmed in Notepad yet. | CI |
 | WordCraft | ❌ | ❌ | ❌ | | [Discussion #4](https://github.com/gaurabh-pei/nogrammerly/discussions/4) |
 | Microsoft Teams | ❓ | ❓ | ❓ | Help wanted: [#22](https://github.com/gaurabh-pei/nogrammerly/issues/22) | |
 | Outlook (new and classic) | ❓ | ❓ | ❓ | Help wanted: [#22](https://github.com/gaurabh-pei/nogrammerly/issues/22) | |

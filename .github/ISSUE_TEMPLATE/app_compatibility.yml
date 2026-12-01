@@ -1,6 +1,6 @@
 name: App compatibility report
 description: Tell us how Nogrammerly behaves in an app you use, whether it works or not
-title: "Compatibility: <app name> on <Mac / Windows / iPhone>"
+title: "App compatibility report"
 labels: [compatibility]
 body:
   - type: markdown
@@ -39,8 +39,8 @@ body:
   - type: dropdown
     id: replace
     attributes:
-      label: Replace from the right-click menu or field button
-      options: ["Works, and undo works too", "Works, but undo doesn't", "Doesn't work", "Didn't check"]
+      label: Applying a fix (right-click menu or field button; on iPhone, tapping a chip)
+      options: ["Works, and undo works too", "Works, but undo doesn't", "Works (iPhone chip)", "Doesn't work", "Didn't check"]
     validations:
       required: true
   - type: dropdown
