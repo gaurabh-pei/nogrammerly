@@ -5,13 +5,20 @@ import NogrammerlyCore
 
 /// #26: names, places and links in e-mail signatures should not light up as misspellings.
 struct SpellingRelaxTests {
-    /// A Harper spelling finding for every occurrence of `word` in `text`.
+    /// A Harper spelling finding at every occurrence of each word in `text`.
     static func findings(_ words: [String], in text: String, title: String = "Spell Check (Harper)", fixes: [String: String] = [:]) -> [WritingSuggestion] {
         let nsText = text as NSString
-        return words.map { word in
-            let range = nsText.range(of: word)
-            return WritingSuggestion(kind: .correctness, title: title, explanation: "", original: word,
-                                     replacement: fixes[word] ?? "fix", range: range, isSpelling: title == "Spell Check (Harper)")
+        return words.flatMap { word -> [WritingSuggestion] in
+            var found: [WritingSuggestion] = []
+            var search = NSRange(location: 0, length: nsText.length)
+            while true {
+                let range = nsText.range(of: word, options: [], range: search)
+                guard range.location != NSNotFound else { break }
+                found.append(WritingSuggestion(kind: .correctness, title: title, explanation: "", original: word,
+                                               replacement: fixes[word] ?? "fix", range: range, isSpelling: title == "Spell Check (Harper)"))
+                search = NSRange(location: NSMaxRange(range), length: nsText.length - NSMaxRange(range))
+            }
+            return found
         }
     }
 
@@ -103,6 +110,61 @@ struct SpellingRelaxTests {
         for (text, isSignature) in cases {
             #expect((MacWritingEngine.signatureStart(in: text as NSString) != nil) == isSignature, "\(text.debugDescription)")
         }
+    }
+
+    @Test func linkFindingsAreDroppedAtEveryOccurrence() {
+        let text = "See www.nogrammerly.dev or mail gaurabh@nogrammerly.dev today."
+        let found = Self.findings(["nogrammerly"], in: text)
+        #expect(found.count == 2)
+        #expect(Self.kept(found, in: text).isEmpty)
+    }
+
+    @Test func frontMatterAndNestedFencesAreNotSignatures() {
+        let cases = [
+            "---\ntitle: Notes\n\n---\nI recieved the deck.",           // closing front matter after a blank line
+            "Intro\n````md\n```\n--\n```\n````\nMore text",            // ``` inside a four-backtick fence
+        ]
+        for text in cases { #expect(MacWritingEngine.signatureStart(in: text as NSString) == nil, "\(text.debugDescription)") }
+        // After front matter, a real signature still counts.
+        let mail = "---\ntitle: x\n---\nThanks\n--\nJaime"
+        #expect(MacWritingEngine.signatureStart(in: mail as NSString) == (mail as NSString).range(of: "\n--\n").location + 1)
+    }
+
+    @Test func manyDashLinesStayFast() {
+        let text = String(repeating: "Heading\n---\nBody\n", count: 5_000) as NSString
+        let start = Date()
+        #expect(MacWritingEngine.signatureStart(in: text) == nil)
+        #expect(Date().timeIntervalSince(start) < 1)
+    }
+
+    @Test func openingQuotesStillStartASentence() {
+        let text = "He said: \u{201C}Por now, wait.\u{201D} (Teh plan is set.)"
+        let found = Self.findings(["Por", "Teh"], in: text)
+        #expect(Self.kept(found, in: text, apple: ["Por", "por", "Teh", "teh"]) == ["Por", "Teh"])
+        let leading = "\u{201C}Por now, wait.\u{201D}"
+        #expect(Self.kept(Self.findings(["Por"], in: leading), in: leading, apple: ["Por", "por"]) == ["Por"])
+    }
+
+    @Test func allCapsTypoNextToAReferenceStays() {
+        let text = "See TEH(2) and KA-560025 and 19-KA."
+        let found = Self.findings(["TEH", "KA"], in: text)
+        #expect(Self.kept(found, in: text) == ["TEH"])
+    }
+
+    @Test func mixedCaseDomainsAreLinks() {
+        let text = "Book at www.WeWork.com or WeWork.com today."
+        #expect(Self.kept(Self.findings(["WeWork"], in: text), in: text).isEmpty)
+    }
+
+    @Test func appleSecondaryFindingsAreKeptOutOfSignatureAndLinks() {
+        let text = "Tuesdya works.\n\n--\nGaurabh\nwww.nogrammerly.dev"
+        let apple = Self.findings(["Tuesdya", "Gaurabh", "nogrammerly"], in: text, title: "Spelling")
+            .map { WritingSuggestion(kind: $0.kind, title: $0.title, explanation: "", original: $0.original, replacement: nil, range: $0.range, isSpelling: true) }
+        #expect(MacWritingEngine.dropSignatureAndLinkSpelling(apple, in: text).map(\.original) == ["Tuesdya"])
+        let link = "Visit www.nogrammerly.dev today, Tuesdya."
+        let inLink = Self.findings(["nogrammerly", "Tuesdya"], in: link, title: "Spelling")
+            .map { WritingSuggestion(kind: $0.kind, title: $0.title, explanation: "", original: $0.original, replacement: nil, range: $0.range, isSpelling: true) }
+        #expect(MacWritingEngine.dropSignatureAndLinkSpelling(inLink, in: link).map(\.original) == ["Tuesdya"])
     }
 
     @Test func nonHarperFindingsAreUntouched() {

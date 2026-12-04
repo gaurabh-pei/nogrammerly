@@ -30,14 +30,30 @@ enum MacWritingEngine {
         // Harper is primary; the local phrase rules fill in what it does not cover ("utilize", "I think").
         // NOGRAMMERLY_APPLE_SECONDARY=1 also merges the Apple checker behind both.
         let kept = relaxSpelling(found, in: text, appleAccepts: appleAccepts)
-        return WritingEngine.analyze(text, primary: preferAppleCorrections(kept, in: text), systemChecker: appleSecondary)
+        let analysis = WritingEngine.analyze(text, primary: preferAppleCorrections(kept, in: text), systemChecker: appleSecondary)
+        guard appleSecondary else { return analysis }
+        // The Apple checker runs over the whole text, so keep it from re-flagging the signature and links too.
+        return WritingAnalysis(suggestions: dropSignatureAndLinkSpelling(analysis.suggestions, in: text),
+                               words: analysis.words, readability: analysis.readability, tone: analysis.tone)
+    }
+
+    /// Spelling findings from any checker that sit below the signature or inside a URL, e-mail address or domain.
+    static func dropSignatureAndLinkSpelling(_ suggestions: [WritingSuggestion], in text: String) -> [WritingSuggestion] {
+        let nsText = text as NSString
+        let signature = signatureStart(in: nsText)
+        return suggestions.filter { suggestion in
+            guard suggestion.isSpelling, suggestion.range.location != NSNotFound, NSMaxRange(suggestion.range) <= nsText.length else { return true }
+            if let signature, suggestion.range.location >= signature { return false }
+            let (token, tokenStart) = surroundingToken(of: suggestion.range, in: nsText)
+            return !isInsideLink(NSRange(location: suggestion.range.location - tokenStart, length: suggestion.range.length), of: token)
+        }
     }
 
     /// Harper's dictionary has few names and places, so an e-mail signature lights up red ("Karnataka", "WeWork",
     /// "Nagar"; #26). Drops the Harper findings a person would not want:
     /// - everything below a signature delimiter, and the delimiter itself (see `signatureStart(in:)`);
     /// - spelling findings inside a URL, e-mail address or domain ("www", "nogrammerly" in www.nogrammerly.dev),
-    ///   words with a digit ("KA560025"), and all-caps codes joined to digits ("KA" in "KA-560025");
+    ///   words with a digit ("KA560025"), and all-caps codes joined to digits ("KA" in "KA-560025", not "TEH(2)");
     /// - words the user taught macOS (Learn Spelling), in any case;
     /// - capitalized or camel-case spelling findings of three or more letters that Apple's checker accepts. Apple's
     ///   lexicon knows far more proper nouns, so a name stays flagged only when both checkers reject it. At the start
@@ -56,7 +72,7 @@ enum MacWritingEngine {
             let word = suggestion.original
             let (token, tokenStart) = surroundingToken(of: suggestion.range, in: nsText)
             if word.rangeOfCharacter(from: .decimalDigits) != nil { return false }
-            if word.count >= 2, word.allSatisfy(\.isUppercase), token.rangeOfCharacter(from: .decimalDigits) != nil { return false }
+            if word.count >= 2, word.allSatisfy(\.isUppercase), isJoinedToDigits(suggestion.range, in: nsText) { return false }
             if isInsideLink(NSRange(location: suggestion.range.location - tokenStart, length: suggestion.range.length), of: token) { return false }
             if let fix = suggestion.replacement, isContractionFix(word, fix) { return true }
             if learned(word) { return false }
@@ -75,40 +91,65 @@ enum MacWritingEngine {
     static let signatureMaxLines = 8
 
     /// UTF-16 offset where an e-mail signature starts, or nil. A delimiter is a line of dashes that starts at the left
-    /// margin, sits below some text and outside a ``` code fence. The standard `--` (or `-- `) always counts. A longer
-    /// dash line counts only after a blank line and with at most `signatureMaxLines` non-empty lines under it, so a
-    /// Markdown `---` (front matter, a setext heading, a section break in a long note) does not.
+    /// margin, sits below some text, outside a code fence and outside front matter. The standard `--` (or `-- `)
+    /// always counts. A longer dash line counts only after a blank line and with at most `signatureMaxLines` non-empty
+    /// lines under it, so a Markdown `---` (a setext heading, a section break in a long note) does not. One pass.
     static func signatureStart(in text: NSString) -> Int? {
         var lines: [(text: String, location: Int)] = []
         text.enumerateSubstrings(in: NSRange(location: 0, length: text.length), options: [.byLines]) { line, range, _, _ in
             lines.append((line ?? "", range.location))
         }
         func isBlank(_ line: String) -> Bool { line.trimmingCharacters(in: .whitespaces).isEmpty }
-        var inFence = false, textAbove = false
-        for (index, line) in lines.enumerated() {
-            if line.text.trimmingCharacters(in: .whitespaces).hasPrefix("```") { inFence.toggle(); textAbove = true; continue }
-            if inFence { continue }
-            let dashes = String(line.text.reversed().drop(while: { $0 == " " || $0 == "\t" }).reversed())
-            guard dashes.count >= 2, dashes.allSatisfy({ $0 == "-" }) else {
-                if !isBlank(line.text) { textAbove = true }
+        func dashLine(_ line: String) -> Int {
+            let trimmed = line.reversed().drop(while: { $0 == " " || $0 == "\t" })
+            return trimmed.count >= 2 && trimmed.allSatisfy({ $0 == "-" }) ? trimmed.count : 0
+        }
+        // Non-empty lines below each line, counted once from the end.
+        var below = [Int](repeating: 0, count: lines.count)
+        var count = 0
+        for index in lines.indices.reversed() { below[index] = count; if !isBlank(lines[index].text) { count += 1 } }
+        var start = 0
+        // YAML front matter: a first line of exactly "---" up to the next "---" or "..." line.
+        if let first = lines.first, first.text.trimmingCharacters(in: .whitespaces) == "---",
+           let close = lines.indices.dropFirst().first(where: { ["---", "..."].contains(lines[$0].text.trimmingCharacters(in: .whitespaces)) }) {
+            start = close + 1
+        }
+        var fence = 0, textAbove = start > 0
+        for index in lines.indices.dropFirst(start) {
+            let line = lines[index].text
+            let leading = line.drop(while: { $0 == " " })
+            let ticks = leading.prefix(while: { $0 == "`" }).count
+            if ticks >= 3 {
+                // CommonMark: a fence closes only with at least as many backticks and nothing after them.
+                if fence == 0 { fence = ticks } else if ticks >= fence, leading.dropFirst(ticks).allSatisfy(\.isWhitespace) { fence = 0 }
+                textAbove = true
                 continue
             }
+            if fence > 0 { continue }
+            let dashes = dashLine(line)
+            guard dashes > 0 else { if !isBlank(line) { textAbove = true }; continue }
             guard textAbove else { continue }
-            if dashes.count == 2 { return line.location }
-            let below = lines[(index + 1)...].filter { !isBlank($0.text) }.count
-            if index > 0, isBlank(lines[index - 1].text), below <= signatureMaxLines { return line.location }
+            if dashes == 2 { return lines[index].location }
+            if index > 0, isBlank(lines[index - 1].text), below[index] <= signatureMaxLines { return lines[index].location }
         }
         return nil
     }
 
-    /// Whether the word at `location` opens a sentence: only spaces separate it from the start of the text, a line
-    /// break or sentence-ending punctuation.
+    /// Whether the word at `location` opens a sentence: only spaces and opening quotes or brackets (“Por, (Teh, ¿Que)
+    /// separate it from the start of the text, a line break, sentence-ending punctuation, or a colon before a quote.
     static func startsSentence(at location: Int, in text: NSString) -> Bool {
-        var index = location
+        let spaces: Set<unichar> = [0x20, 0x09]
+        let openers: Set<unichar> = [0x22, 0x27, 0x28, 0x5B, 0x7B, 0x2018, 0x201C, 0x00BF, 0x00A1, 0x00AB]
+        var index = location, opened = false
         while index > 0 {
             let unit = text.character(at: index - 1)
-            if unit == 0x20 || unit == 0x09 { index -= 1; continue }
-            return [0x0A, 0x0D, 0x2E, 0x21, 0x3F, 0x2028, 0x2029].contains(unit)
+            if spaces.contains(unit) { index -= 1; continue }
+            if openers.contains(unit) { opened = true; index -= 1; continue }
+            // A closing quote or bracket after the end of a sentence: wait.” (Teh
+            if [0x22, 0x27, 0x29, 0x5D, 0x7D, 0x2019, 0x201D, 0x00BB].contains(unit), index >= 2,
+               [0x2E, 0x21, 0x3F].contains(text.character(at: index - 2)) { return true }
+            // A quote opened after a colon starts a sentence too: He said: “Por now.”
+            return [0x0A, 0x0D, 0x2E, 0x21, 0x3F, 0x2028, 0x2029].contains(unit) || (opened && unit == 0x3A)
         }
         return true
     }
@@ -127,7 +168,8 @@ enum MacWritingEngine {
 
     private static let linkDetector = try? NSDataDetector(types: NSTextCheckingResult.CheckingType.link.rawValue)
     /// "recieved.It", "end.Next": a missing space after a period, not a domain, even though .it and .next are TLDs.
-    private static let missingSpace = try? NSRegularExpression(pattern: "\\p{Ll}\\.\\p{Lu}")
+    /// Only a two-part bare "word.Word" reads that way; www.WeWork.com and WeWork.com stay links.
+    private static let missingSpace = try? NSRegularExpression(pattern: "^\\p{L}*\\p{Ll}\\.\\p{Lu}\\p{L}*$")
 
     /// Whether `range` (within `token`) lies inside a URL, e-mail address or bare domain the token contains.
     static func isInsideLink(_ range: NSRange, of token: String) -> Bool {
@@ -141,6 +183,14 @@ enum MacWritingEngine {
             return true
         }
         return false
+    }
+
+    /// Whether the word at `range` is joined to digits, directly or by a hyphen ("KA560025", "KA-560025", "19-KA").
+    static func isJoinedToDigits(_ range: NSRange, in text: NSString) -> Bool {
+        func isDigit(_ index: Int) -> Bool { index >= 0 && index < text.length && (0x30...0x39).contains(text.character(at: index)) }
+        func isHyphen(_ index: Int) -> Bool { index >= 0 && index < text.length && text.character(at: index) == 0x2D }
+        let after = NSMaxRange(range), before = range.location - 1
+        return isDigit(after) || (isHyphen(after) && isDigit(after + 1)) || isDigit(before) || (isHyphen(before) && isDigit(before - 1))
     }
 
     /// "Im" → "I'm", "ILL" → "I'll": the fix only adds apostrophes (letter case aside).
@@ -175,12 +225,13 @@ enum MacWritingEngine {
     /// and language like `appleCorrection(for:)`, since every keystroke re-checks every finding in the field.
     static func appleAccepts(_ word: String) -> Bool {
         let checker = NSSpellChecker.shared
-        let key = checker.language() + "|" + word
+        let language = checker.language()
+        let key = language + "|" + word
         correctionLock.lock()
         if let cached = accepted[key] { correctionLock.unlock(); return cached }
         correctionLock.unlock()
         var count = 0
-        let answer = checker.checkSpelling(of: word, startingAt: 0, language: checker.language(), wrap: false,
+        let answer = checker.checkSpelling(of: word, startingAt: 0, language: language, wrap: false,
                                            inSpellDocumentWithTag: spellTag, wordCount: &count).location == NSNotFound
         correctionLock.lock()
         if accepted.count > 4_000 { accepted.removeAll() }
