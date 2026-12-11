@@ -48,6 +48,8 @@ Cloud writing assistants read everything you type, including private Slack DMs, 
 
 <p align="center"><img src="Assets/readme/privacy.svg" width="860" alt="Cloud assistants send what you type over the internet to their servers. Nogrammerly runs spell checking, rules and on-device AI on your Mac or PC, and nothing is sent over the network."></p>
 
+Don't take our word for it: [check it yourself](docs/PRIVACY.md) with `lsof`, a firewall app or Resource Monitor.
+
 <details>
 <summary>Comparison as a text table</summary>
 
