@@ -47,7 +47,7 @@ Get-NetUDPEndpoint -OwningProcess $id -ErrorAction SilentlyContinue
 
 Both print nothing. A snapshot only shows connections open at that moment, which is why the Resource Monitor check above is the better one.
 
-**Phi Silica**, the on-device model on Copilot+ PCs, is part of Windows. If you choose **Set up on-device AI…** in Nogrammerly's tray menu, Nogrammerly asks Windows to make the model ready, and Windows may then download it. That download is Windows fetching its own model from Microsoft (it shows under Windows services, not `Nogrammerly.exe`), and none of your text is part of it. Windows can also download or update the model on its own.
+**Phi Silica**, the on-device model on Copilot+ PCs, is part of Windows. If you choose **Set up on-device AI…** in Nogrammerly's tray menu, Nogrammerly asks Windows to make the model ready, and Windows may then download it. That download is Windows fetching its own model from Microsoft; none of your text is part of it. Windows can also download or update the model on its own.
 
 > The Windows steps have not yet been run by a maintainer on real hardware. If you try them, please report what you see in [#22](https://github.com/gaurabh-pei/nogrammerly/issues/22).
 
