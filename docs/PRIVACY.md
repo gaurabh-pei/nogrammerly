@@ -17,7 +17,7 @@ lsof -i -a -c harper-ls
 
 `lsof -i` lists open network connections and `-c` limits it to one process name. **Both commands print nothing**, which means neither process has a network socket open. (`lsof` exits with status 1 when it finds nothing; that is expected.)
 
-To watch over time instead of taking a snapshot, run `nettop -P -n` and keep typing. `nettop` lists every process that sends or receives data. Nogrammerly and `harper-ls` never appear in it.
+`lsof` is a snapshot of the connections open at that moment. To watch over time, run `nettop -P -n` and keep typing. `nettop` lists every process that sends or receives data. Nogrammerly and `harper-ls` never appear in it.
 
 ### With a firewall app
 
@@ -34,18 +34,20 @@ Tested on 12 Dec 2026 with Nogrammerly 1.5.1 (with Harper) on macOS 27.2: `lsof`
 ## Windows
 
 1. Open **Resource Monitor**: press Win + R, type `resmon`, press Enter.
-2. Open the **Network** tab and tick `Nogrammerly.exe` in **Processes with Network Activity**. If it isn't listed there, it has no network activity at all.
-3. Type and rewrite text in another app, then check **Network Activity** and **TCP Connections**. Nothing appears for `Nogrammerly.exe`.
+2. Open the **Network** tab and tick `Nogrammerly.exe` in **Processes with Network Activity**. If it isn't listed there, it has had no recent network activity.
+3. Leave Resource Monitor open while you type and rewrite text in another app, and watch **Network Activity** and **TCP Connections**. Nothing appears for `Nogrammerly.exe`.
 
-Or, in PowerShell:
+Resource Monitor shows what happens while it is open, so keep it running as you work rather than checking once afterwards. For a quick snapshot in PowerShell, check both TCP and UDP:
 
 ```powershell
-Get-NetTCPConnection -OwningProcess (Get-Process Nogrammerly).Id
+$id = (Get-Process Nogrammerly).Id
+Get-NetTCPConnection -OwningProcess $id -ErrorAction SilentlyContinue
+Get-NetUDPEndpoint -OwningProcess $id -ErrorAction SilentlyContinue
 ```
 
-It reports that no matching connections were found.
+Both print nothing. A snapshot only shows connections open at that moment, which is why the Resource Monitor check above is the better one.
 
-Phi Silica, the on-device model on Copilot+ PCs, is part of Windows. Windows may download or update it on its own, separately from Nogrammerly.
+**Phi Silica**, the on-device model on Copilot+ PCs, is part of Windows. If you choose **Set up on-device AI…** in Nogrammerly's tray menu, Nogrammerly asks Windows to make the model ready, and Windows may then download it. That download is Windows fetching its own model from Microsoft (it shows under Windows services, not `Nogrammerly.exe`), and none of your text is part of it. Windows can also download or update the model on its own.
 
 > The Windows steps have not yet been run by a maintainer on real hardware. If you try them, please report what you see in [#22](https://github.com/gaurabh-pei/nogrammerly/issues/22).
 
