@@ -180,13 +180,22 @@ final class SystemWritingAssistant: NSObject, NSMenuDelegate {
     /// Roles of the element's ancestors, nearest first, up to and including its window. Stops at a web area, so a
     /// text field on a web page is judged by the page, not by the browser chrome around it.
     private func ancestorRoles(of element: AXUIElement) -> [String] {
+        Self.ancestorRoles(from: element, parent: { [self] current in
+            guard let parent = attribute(kAXParentAttribute, of: current), CFGetTypeID(parent) == AXUIElementGetTypeID() else { return nil }
+            return (parent as! AXUIElement)
+        }, role: { [self] in attribute(kAXRoleAttribute, of: $0) as? String })
+    }
+
+    /// The walk behind `ancestorRoles(of:)`, separated from Accessibility so it can be tested. It runs to the window
+    /// and stops early at a web area (page content is not browser chrome) or at an ancestor whose role can't be read,
+    /// so an unknown boundary never exposes the toolbar above it. The cap only guards against a cyclic tree.
+    static func ancestorRoles<Element>(from element: Element, parent: (Element) -> Element?, role: (Element) -> String?) -> [String] {
         var roles: [String] = []
         var current = element
-        for _ in 0..<12 {
-            guard let parent = attribute(kAXParentAttribute, of: current), CFGetTypeID(parent) == AXUIElementGetTypeID() else { break }
-            current = parent as! AXUIElement
-            guard let role = attribute(kAXRoleAttribute, of: current) as? String else { continue }
-            if role == "AXWebArea" { break }
+        for _ in 0..<64 {
+            guard let next = parent(current) else { break }
+            current = next
+            guard let role = role(current), role != "AXWebArea" else { break }
             roles.append(role)
             if role == kAXWindowRole as String { break }
         }

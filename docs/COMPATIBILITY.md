@@ -20,7 +20,7 @@ Legend: ✅ works · ⚠️ works with a workaround or partly · ❌ doesn't wor
 | Zoom (chat) | ❓ | ❓ | ❓ | | |
 | Google Chrome | ✅ | ✅ | ❓ | From 1.5.1: underlines in the right place, right-click › Replace and ⌘Z work. Earlier versions didn't see Chrome's text fields at all ([#21](https://github.com/gaurabh-pei/nogrammerly/issues/21)). | Maintainer, 1 Dec 2026 |
 | Brave, Arc, Edge, Vivaldi, Opera | ❓ | ❓ | ❓ | Chromium browsers, handled the same way as Chrome from 1.5.1 but not tested yet. | Brave was reported in [Discussion #2](https://github.com/gaurabh-pei/nogrammerly/discussions/2) |
-| Safari | ✅ | ✅ | ❓ | Tested in a web page text area: underlines in the right place, right-click › Replace and ⌘Z work. The field button also appears on the address bar ([#27](https://github.com/gaurabh-pei/nogrammerly/issues/27)). | Maintainer, 1 Dec 2026 |
+| Safari | ✅ | ✅ | ❓ | Tested in a web page text area: underlines in the right place, right-click › Replace and ⌘Z work. Since [#27](https://github.com/gaurabh-pei/nogrammerly/issues/27), the field button stays off the address bar and search fields (checked against Safari's Accessibility tree; not yet re-tested by focusing the address bar). | Maintainer, 1 Dec 2026 |
 | Sublime Text | ❓ | ❓ | ❓ | | |
 | Discord, VS Code | ❓ | ❓ | ❓ | Electron, so they should behave like Slack. | |
 
