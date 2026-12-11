@@ -9,6 +9,43 @@ import Testing
         #expect(suggestions.contains { $0.original.lowercased() == "utilize" && $0.replacement == "use" })
     }
 
+    @Test func wordinessRulesSuggestExpectedReplacementsIncludingSentenceStarts() {
+        let cases = [
+            ("a large number of", "many"),
+            ("prior to", "before"),
+            ("for the purpose of", "for"),
+            ("with regard to", "about"),
+            ("has the ability to", "can"),
+            ("in spite of the fact that", "although")
+        ]
+
+        for (phrase, replacement) in cases {
+            let text = "We considered this \(phrase) reviewers."
+            let suggestions = WritingEngine.analyze(text, primary: [], systemChecker: false).suggestions
+            let suggestion = suggestions.first { $0.original == phrase }
+            #expect(suggestion?.replacement == replacement)
+            #expect(suggestion?.kind == .clarity)
+
+            let capitalizedPhrase = phrase.prefix(1).uppercased() + phrase.dropFirst()
+            let capitalizedReplacement = replacement.prefix(1).uppercased() + replacement.dropFirst()
+            let startText = "\(capitalizedPhrase) reviewers agreed."
+            let startSuggestions = WritingEngine.analyze(startText, primary: [], systemChecker: false).suggestions
+            let startSuggestion = startSuggestions.first { $0.range.location == 0 }
+            #expect(startSuggestion?.original == capitalizedPhrase)
+            #expect(startSuggestion?.replacement == capitalizedReplacement)
+            #expect(startSuggestion?.kind == .clarity)
+        }
+    }
+
+    @Test func largeNumberOfIsSkippedBeforeDeterminersAndPronouns() {
+        for text in ["We contacted a large number of them.", "A large number of the participants agreed.", "It reached a large number of our readers."] {
+            let suggestions = WritingEngine.analyze(text, primary: [], systemChecker: false).suggestions
+            #expect(!suggestions.contains { $0.original.lowercased() == "a large number of" }, "\(text)")
+        }
+        let kept = WritingEngine.analyze("A large number of participants agreed.", primary: [], systemChecker: false).suggestions
+        #expect(kept.first { $0.range.location == 0 }?.replacement == "Many")
+    }
+
     @Test func flagsMisspelling() {
         let suggestions = WritingEngine.analyze("I recieve messages.").suggestions
         #expect(suggestions.contains { $0.original == "recieve" })

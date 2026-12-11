@@ -17,6 +17,12 @@ public static class WritingEngine
         ("utilize", "use", "Prefer simpler wording", SuggestionKind.Clarity),
         ("utilise", "use", "Prefer simpler wording", SuggestionKind.Clarity),
         ("in order to", "to", "Make this more concise", SuggestionKind.Clarity),
+        ("a large number of", "many", "Make this more concise", SuggestionKind.Clarity),
+        ("prior to", "before", "Make this more concise", SuggestionKind.Clarity),
+        ("for the purpose of", "for", "Make this more concise", SuggestionKind.Clarity),
+        ("with regard to", "about", "Make this more concise", SuggestionKind.Clarity),
+        ("has the ability to", "can", "Make this more concise", SuggestionKind.Clarity),
+        ("in spite of the fact that", "although", "Make this more concise", SuggestionKind.Clarity),
         ("due to the fact that", "because", "Make this more concise", SuggestionKind.Clarity),
         ("at this point in time", "now", "Make this more concise", SuggestionKind.Clarity),
         ("in the event that", "if", "Make this more concise", SuggestionKind.Clarity),
@@ -27,6 +33,13 @@ public static class WritingEngine
         ("sorry to bother you", null, "This may undercut your request", SuggestionKind.Delivery),
     ];
 
+    /// <summary>Phrases whose short form only fits some contexts: the match is skipped when the next word matches
+    /// ("a large number of them" → "many them" is wrong). Mirrors the Swift engine.</summary>
+    private static readonly Dictionary<string, Regex> SkipWhenFollowedBy = new()
+    {
+        ["a large number of"] = new Regex(@"\G\s+(?:the|these|those|this|that|them|us|you|our|your|their|his|her|its|my|which|whom)\b", RegexOptions.IgnoreCase),
+    };
+
     public static WritingAnalysis Analyze(string text, Func<string, IEnumerable<WritingSuggestion>>? spelling = null)
     {
         var suggestions = new List<WritingSuggestion>();
@@ -34,6 +47,7 @@ public static class WritingEngine
         {
             foreach (var span in WordSpans(rule.Phrase, text))
             {
+                if (SkipWhenFollowedBy.TryGetValue(rule.Phrase, out var skip) && skip.IsMatch(text, span.Start + span.Length)) continue;
                 var original = text.Substring(span.Start, span.Length);
                 var replacement = rule.Replacement is null ? null : MatchCase(original, rule.Replacement);
                 suggestions.Add(new WritingSuggestion(rule.Kind, rule.Title,

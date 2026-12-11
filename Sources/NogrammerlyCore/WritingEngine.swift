@@ -14,6 +14,12 @@ public enum WritingEngine {
         ("utilize", "use", "Prefer simpler wording", .clarity),
         ("utilise", "use", "Prefer simpler wording", .clarity),
         ("in order to", "to", "Make this more concise", .clarity),
+        ("a large number of", "many", "Make this more concise", .clarity),
+        ("prior to", "before", "Make this more concise", .clarity),
+        ("for the purpose of", "for", "Make this more concise", .clarity),
+        ("with regard to", "about", "Make this more concise", .clarity),
+        ("has the ability to", "can", "Make this more concise", .clarity),
+        ("in spite of the fact that", "although", "Make this more concise", .clarity),
         ("due to the fact that", "because", "Make this more concise", .clarity),
         ("at this point in time", "now", "Make this more concise", .clarity),
         ("in the event that", "if", "Make this more concise", .clarity),
@@ -22,6 +28,12 @@ public enum WritingEngine {
         ("just", nil, "This may weaken your message", .delivery),
         ("I think", nil, "Sound more confident", .delivery),
         ("sorry to bother you", nil, "This may undercut your request", .delivery)
+    ]
+
+    /// Phrases whose short form only fits some contexts: the match is skipped when the next word matches.
+    /// "a large number of them" → "many them" and "a large number of the people" → "many the people" are wrong.
+    private static let skipWhenFollowedBy: [String: NSRegularExpression] = [
+        "a large number of": try! NSRegularExpression(pattern: "\\s+(?:the|these|those|this|that|them|us|you|our|your|their|his|her|its|my|which|whom)\\b", options: [.caseInsensitive]),
     ]
 
     public static func analyze(_ text: String) -> WritingAnalysis {
@@ -36,6 +48,8 @@ public enum WritingEngine {
         var suggestions: [WritingSuggestion] = []
         for rule in styleRules {
             for range in wordRanges(of: rule.phrase, in: text) {
+                if let skip = skipWhenFollowedBy[rule.phrase],
+                   skip.firstMatch(in: text, options: [.anchored], range: NSRange(location: NSMaxRange(range), length: nsText.length - NSMaxRange(range))) != nil { continue }
                 let original = nsText.substring(with: range)
                 let replacement = rule.replacement.map { matchCase(of: original, $0) }
                 suggestions.append(WritingSuggestion(kind: rule.kind, title: rule.title, explanation: replacement.map { "Replace “\(original)” with “\($0)”." } ?? "“\(original)” can make the sentence less direct.", original: original, replacement: replacement, range: range))
