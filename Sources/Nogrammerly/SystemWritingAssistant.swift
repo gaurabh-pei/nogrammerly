@@ -155,13 +155,42 @@ final class SystemWritingAssistant: NSObject, NSMenuDelegate {
               let focused, CFGetTypeID(focused) == AXUIElementGetTypeID() else { return nil }
         let element = focused as! AXUIElement
         // Never read password fields.
-        if attribute(kAXSubroleAttribute, of: element) as? String == kAXSecureTextFieldSubrole as String { return nil }
+        let subrole = attribute(kAXSubroleAttribute, of: element) as? String
+        if subrole == kAXSecureTextFieldSubrole as String { return nil }
+        // Address bars and search fields hold URLs and queries, not prose (#27).
+        if Self.isAddressOrSearchField(role: attribute(kAXRoleAttribute, of: element) as? String, subrole: subrole,
+                                       ancestorRoles: ancestorRoles(of: element)) { return nil }
         // Only editable text: it must report a selection range (static labels and web page text do not)…
         var selection: CFTypeRef?
         guard AXUIElementCopyAttributeValue(element, kAXSelectedTextRangeAttribute as CFString, &selection) == .success else { return nil }
         // …and accept new text. Read-only text views such as Terminal's scrollback report a selection too.
         guard isSettable(kAXSelectedTextAttribute, of: element) || isSettable(kAXValueAttribute, of: element) else { return nil }
         return element
+    }
+
+    /// A search field anywhere, or a single-line field inside a window toolbar (Safari's "Address and search bar" is an
+    /// AXTextField six levels under the window's AXToolbar). Text areas and web page content are never skipped.
+    /// `ancestorRoles` is only evaluated for single-line fields, since walking parents costs an AX call per level.
+    static func isAddressOrSearchField(role: String?, subrole: String?, ancestorRoles: @autoclosure () -> [String]) -> Bool {
+        if subrole == kAXSearchFieldSubrole as String { return true }
+        guard role == kAXTextFieldRole as String || role == kAXComboBoxRole as String else { return false }
+        return ancestorRoles().contains(kAXToolbarRole as String)
+    }
+
+    /// Roles of the element's ancestors, nearest first, up to and including its window. Stops at a web area, so a
+    /// text field on a web page is judged by the page, not by the browser chrome around it.
+    private func ancestorRoles(of element: AXUIElement) -> [String] {
+        var roles: [String] = []
+        var current = element
+        for _ in 0..<12 {
+            guard let parent = attribute(kAXParentAttribute, of: current), CFGetTypeID(parent) == AXUIElementGetTypeID() else { break }
+            current = parent as! AXUIElement
+            guard let role = attribute(kAXRoleAttribute, of: current) as? String else { continue }
+            if role == "AXWebArea" { break }
+            roles.append(role)
+            if role == kAXWindowRole as String { break }
+        }
+        return roles
     }
 
     private func isSettable(_ name: String, of element: AXUIElement) -> Bool {
