@@ -13,7 +13,7 @@ import Testing
         let cases = [
             ("a large number of", "many"),
             ("prior to", "before"),
-            ("for the purpose of", "to"),
+            ("for the purpose of", "for"),
             ("with regard to", "about"),
             ("has the ability to", "can"),
             ("in spite of the fact that", "although")

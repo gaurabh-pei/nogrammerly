@@ -16,7 +16,7 @@ public enum WritingEngine {
         ("in order to", "to", "Make this more concise", .clarity),
         ("a large number of", "many", "Make this more concise", .clarity),
         ("prior to", "before", "Make this more concise", .clarity),
-        ("for the purpose of", "to", "Make this more concise", .clarity),
+        ("for the purpose of", "for", "Make this more concise", .clarity),
         ("with regard to", "about", "Make this more concise", .clarity),
         ("has the ability to", "can", "Make this more concise", .clarity),
         ("in spite of the fact that", "although", "Make this more concise", .clarity),
