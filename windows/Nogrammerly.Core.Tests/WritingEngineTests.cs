@@ -49,5 +49,26 @@ public class WritingEngineTests
     public void FallbackRewriteAppliesFixesAndTone() =>
         Assert.Equal("I'll use it to help.", WritingEngine.Rewrite("I'll just utilize it in order to help.", WritingTone.Concise));
 
+    [Theory]
+    [InlineData("a large number of", "many")]
+    [InlineData("prior to", "before")]
+    [InlineData("for the purpose of", "for")]
+    [InlineData("with regard to", "about")]
+    [InlineData("has the ability to", "can")]
+    [InlineData("in spite of the fact that", "although")]
+    public void WordinessRulesSuggestTheShortForm(string phrase, string replacement)
+    {
+        var suggestion = Assert.Single(WritingEngine.Analyze($"We checked {phrase} people today.").Suggestions);
+        Assert.Equal(replacement, suggestion.Replacement);
+        var start = Assert.Single(WritingEngine.Analyze($"{char.ToUpperInvariant(phrase[0])}{phrase[1..]} people today.").Suggestions);
+        Assert.Equal($"{char.ToUpperInvariant(replacement[0])}{replacement[1..]}", start.Replacement);
+    }
+
+    [Theory]
+    [InlineData("We contacted a large number of them.")]
+    [InlineData("A large number of the participants agreed.")]
+    public void LargeNumberOfIsSkippedBeforeDeterminersAndPronouns(string text) =>
+        Assert.DoesNotContain(WritingEngine.Analyze(text).Suggestions, s => s.Original.Equals("a large number of", StringComparison.OrdinalIgnoreCase));
+
     private static string Slice(string text, TextSpan span) => text.Substring(span.Start, span.Length);
 }

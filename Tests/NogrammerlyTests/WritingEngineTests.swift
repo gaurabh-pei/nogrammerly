@@ -20,7 +20,7 @@ import Testing
         ]
 
         for (phrase, replacement) in cases {
-            let text = "We considered this \(phrase) the review."
+            let text = "We considered this \(phrase) reviewers."
             let suggestions = WritingEngine.analyze(text, primary: [], systemChecker: false).suggestions
             let suggestion = suggestions.first { $0.original == phrase }
             #expect(suggestion?.replacement == replacement)
@@ -28,13 +28,22 @@ import Testing
 
             let capitalizedPhrase = phrase.prefix(1).uppercased() + phrase.dropFirst()
             let capitalizedReplacement = replacement.prefix(1).uppercased() + replacement.dropFirst()
-            let startText = "\(capitalizedPhrase) the workflow is ready."
+            let startText = "\(capitalizedPhrase) reviewers agreed."
             let startSuggestions = WritingEngine.analyze(startText, primary: [], systemChecker: false).suggestions
             let startSuggestion = startSuggestions.first { $0.range.location == 0 }
             #expect(startSuggestion?.original == capitalizedPhrase)
             #expect(startSuggestion?.replacement == capitalizedReplacement)
             #expect(startSuggestion?.kind == .clarity)
         }
+    }
+
+    @Test func largeNumberOfIsSkippedBeforeDeterminersAndPronouns() {
+        for text in ["We contacted a large number of them.", "A large number of the participants agreed.", "It reached a large number of our readers."] {
+            let suggestions = WritingEngine.analyze(text, primary: [], systemChecker: false).suggestions
+            #expect(!suggestions.contains { $0.original.lowercased() == "a large number of" }, "\(text)")
+        }
+        let kept = WritingEngine.analyze("A large number of participants agreed.", primary: [], systemChecker: false).suggestions
+        #expect(kept.first { $0.range.location == 0 }?.replacement == "Many")
     }
 
     @Test func flagsMisspelling() {
