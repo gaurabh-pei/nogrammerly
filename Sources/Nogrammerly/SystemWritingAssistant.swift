@@ -646,10 +646,12 @@ final class SystemWritingAssistant: NSObject, NSMenuDelegate {
 
     private func selectedRange(of element: AXUIElement) -> NSRange? {
         if usesTextMarkers(element) {
+            // Mail's web area has no AXStartTextMarkerForTextMarkerRange; the HIServices accessors split the range locally.
             guard let selection = attribute("AXSelectedTextMarkerRange", of: element),
-                  let start = parameterized("AXStartTextMarkerForTextMarkerRange", selection, of: element),
-                  let end = parameterized("AXEndTextMarkerForTextMarkerRange", selection, of: element),
-                  let from = (parameterized("AXIndexForTextMarker", start, of: element) as? NSNumber)?.intValue,
+                  CFGetTypeID(selection) == AXTextMarkerRangeGetTypeID() else { return nil }
+            let start = AXTextMarkerRangeCopyStartMarker(selection as! AXTextMarkerRange)
+            let end = AXTextMarkerRangeCopyEndMarker(selection as! AXTextMarkerRange)
+            guard let from = (parameterized("AXIndexForTextMarker", start, of: element) as? NSNumber)?.intValue,
                   let to = (parameterized("AXIndexForTextMarker", end, of: element) as? NSNumber)?.intValue, to >= from else { return nil }
             return NSRange(location: from, length: to - from)
         }
