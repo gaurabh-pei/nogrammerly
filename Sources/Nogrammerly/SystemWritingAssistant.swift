@@ -583,6 +583,17 @@ final class SystemWritingAssistant: NSObject, NSMenuDelegate {
     }
 
     private func bounds(of range: NSRange, in element: AXUIElement) -> CGRect? {
+        if let rect = rangeBounds(range, in: element), !rect.isEmpty { return rect }
+        // Some Electron fields (Slack 4.53, #25) answer AXBoundsForRange on the field with an empty rect, while each
+        // paragraph's AXStaticText child answers correctly for its own text. Map the range onto that child.
+        let children = staticTextDescendants(of: element)
+        guard !children.isEmpty, let value = stringValue(of: element),
+              let (index, childRange) = Self.childRange(of: range, in: value, childTexts: children.map { stringValue(of: $0) ?? "" }),
+              let rect = rangeBounds(childRange, in: children[index]), !rect.isEmpty else { return nil }
+        return rect
+    }
+
+    private func rangeBounds(_ range: NSRange, in element: AXUIElement) -> CGRect? {
         var cfRange = CFRange(location: range.location, length: range.length)
         guard let rangeValue = AXValueCreate(.cfRange, &cfRange) else { return nil }
         var value: CFTypeRef?
@@ -590,6 +601,38 @@ final class SystemWritingAssistant: NSObject, NSMenuDelegate {
               let value, CFGetTypeID(value) == AXValueGetTypeID() else { return nil }
         var rect = CGRect.zero
         return AXValueGetValue(value as! AXValue, .cgRect, &rect) ? rect : nil
+    }
+
+    /// AXStaticText descendants in document order, bounded so a huge field can't stall the overlay.
+    private func staticTextDescendants(of element: AXUIElement) -> [AXUIElement] {
+        var found: [AXUIElement] = []
+        func walk(_ node: AXUIElement, depth: Int) {
+            guard depth < 6, found.count < 200,
+                  let children = attribute(kAXChildrenAttribute, of: node) as? [AXUIElement] else { return }
+            for child in children where found.count < 200 {
+                if attribute(kAXRoleAttribute, of: child) as? String == kAXStaticTextRole as String { found.append(child) }
+                else { walk(child, depth: depth + 1) }
+            }
+        }
+        walk(element, depth: 0)
+        return found
+    }
+
+    /// Finds the child whose text contains `range` of the field's `value`, and the range relative to that child.
+    /// Children are located in order (each search starts where the previous child ended), so repeated text maps to
+    /// the right paragraph. Returns nil when the range spans children or a child's text isn't found in the value.
+    nonisolated static func childRange(of range: NSRange, in value: String, childTexts: [String]) -> (index: Int, range: NSRange)? {
+        let ns = value as NSString
+        var cursor = 0
+        for (index, text) in childTexts.enumerated() where !text.isEmpty {
+            let found = ns.range(of: text, range: NSRange(location: cursor, length: ns.length - cursor))
+            guard found.location != NSNotFound else { return nil }
+            if range.location >= found.location, NSMaxRange(range) <= NSMaxRange(found) {
+                return (index, NSRange(location: range.location - found.location, length: range.length))
+            }
+            cursor = NSMaxRange(found)
+        }
+        return nil
     }
 
     private func elementFrame(_ element: AXUIElement) -> CGRect? {
