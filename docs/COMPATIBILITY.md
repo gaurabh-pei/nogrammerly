@@ -11,12 +11,12 @@ Legend: ✅ works · ⚠️ works with a workaround or partly · ❌ doesn't wor
 | App | Underlines | Replace | Rewrite | Notes | Source |
 |---|---|---|---|---|---|
 | TextEdit | ✅ | ✅ | ✅ | The reference app for end-to-end testing. | Maintainer |
-| Slack (4.53) | ❌ | ✅ | ✅ | The field button finds the message box, counts and lists issues, applies fixes (⌘Z works) and rewrites. No underlines: Slack now reports an empty rectangle for text positions ([#25](https://github.com/gaurabh-pei/nogrammerly/issues/25)). | Maintainer, 1 Dec 2026 |
+| Slack (4.53) | ✅ | ✅ | ✅ | From 1.5.2, underlines in the right place, including across paragraphs and wrapped lines. Slack reports an empty rectangle for the message box as a whole, so Nogrammerly asks each paragraph for its own position ([#25](https://github.com/gaurabh-pei/nogrammerly/issues/25)). The field button, fixes (⌘Z works) and rewrites already worked. | Maintainer, 12 Dec 2026 |
 | Terminal | n/a | n/a | n/a | Read-only scrollback is skipped on purpose. | Maintainer |
 | Microsoft Teams | ❓ | ❓ | ❓ | Help wanted: [#17](https://github.com/gaurabh-pei/nogrammerly/issues/17) | |
 | Microsoft Outlook (16.115) | ✅ | ✅ | ✅ | Underlines in the right place; right-click › Replace, ⌘Z and Rewrite sentence work. Harper flags names and place names in signatures ([#26](https://github.com/gaurabh-pei/nogrammerly/issues/26)). | Maintainer, 1 Dec 2026 |
-| Apple Mail | ❓ | ❓ | ❓ | Help wanted: [#18](https://github.com/gaurabh-pei/nogrammerly/issues/18) | |
-| Notes | ❓ | ❓ | ❓ | Help wanted: [#18](https://github.com/gaurabh-pei/nogrammerly/issues/18) | |
+| Apple Mail | ❌ | ❌ | ❌ | The message body is an editable web view that doesn't report its text, selection or positions the usual way, so Nogrammerly doesn't see it yet ([#35](https://github.com/gaurabh-pei/nogrammerly/issues/35)). | Maintainer, 12 Dec 2026 |
+| Notes | ✅ | ✅ | ✅ | Underlines in the right place; right-click › Replace and Rewrite sentence (preview, then Accept) work. | Maintainer, 12 Dec 2026 |
 | Zoom (chat) | ❓ | ❓ | ❓ | | |
 | Google Chrome | ✅ | ✅ | ❓ | From 1.5.1: underlines in the right place, right-click › Replace and ⌘Z work. Earlier versions didn't see Chrome's text fields at all ([#21](https://github.com/gaurabh-pei/nogrammerly/issues/21)). | Maintainer, 1 Dec 2026 |
 | Brave, Arc, Edge, Vivaldi, Opera | ❓ | ❓ | ❓ | Chromium browsers, handled the same way as Chrome from 1.5.1 but not tested yet. | Brave was reported in [Discussion #2](https://github.com/gaurabh-pei/nogrammerly/discussions/2) |
