@@ -137,7 +137,7 @@ final class SystemWritingAssistant: NSObject, NSMenuDelegate {
 
     private func poll() {
         guard NSWorkspace.shared.frontmostApplication?.processIdentifier != getpid(),
-              let focused = focusedTextElement(), let value = stringValue(of: focused),
+              let focused = focusedTextElement(), let value = fieldText(of: focused),
               !value.isEmpty, (value as NSString).length <= WritingEngine.maxLength else { reset(); return }
 
         // UTF-16 comparison: canonically equivalent text ("é" vs "e\u{301}") still has different offsets.
@@ -162,6 +162,8 @@ final class SystemWritingAssistant: NSObject, NSMenuDelegate {
         // Address bars and search fields hold URLs and queries, not prose (#27).
         if Self.isAddressOrSearchField(role: attribute(kAXRoleAttribute, of: element) as? String, subrole: subrole,
                                        ancestorRoles: ancestorRoles(of: element)) { return nil }
+        // Editable web views (Mail's compose body, #35) report their text only through text markers.
+        if usesTextMarkers(element) { return element }
         // Only editable text: it must report a selection range (static labels and web page text do not)…
         var selection: CFTypeRef?
         guard AXUIElementCopyAttributeValue(element, kAXSelectedTextRangeAttribute as CFString, &selection) == .success else { return nil }
@@ -238,7 +240,7 @@ final class SystemWritingAssistant: NSObject, NSMenuDelegate {
 
     private func reset() {
         proofreadTask?.cancel()
-        element = nil; text = ""; suggestions = []; marks = []; paragraphs = nil
+        element = nil; text = ""; suggestions = []; marks = []; paragraphs = nil; markerFieldCache = nil
         overlay.orderOut(nil)
         fieldButton.orderOut(nil)
         statusItem.button?.title = "✦"
@@ -295,7 +297,7 @@ final class SystemWritingAssistant: NSObject, NSMenuDelegate {
     private func selection(under location: CGPoint) -> Selection? {
         guard let element, let range = selectedRange(of: element), range.length > 0,
               let rect = bounds(of: range, in: element), rect.insetBy(dx: -2, dy: -4).contains(location),
-              let value = stringValue(of: element), NSMaxRange(range) <= (value as NSString).length else { return nil }
+              let value = fieldText(of: element), NSMaxRange(range) <= (value as NSString).length else { return nil }
         return Selection(element: element, range: range, text: (value as NSString).substring(with: range), rect: rect, location: location)
     }
 
@@ -524,14 +526,12 @@ final class SystemWritingAssistant: NSObject, NSMenuDelegate {
     /// Replaces `range` only if it still contains `expected`, so a stale suggestion can never overwrite newer typing.
     /// Prefers setting the selected text (keeps the app's undo and formatting); falls back to pasting over the selection.
     private func replaceText(in element: AXUIElement, range: NSRange, expected: String, with replacement: String) {
-        guard let current = stringValue(of: element), NSMaxRange(range) <= (current as NSString).length,
+        guard let current = fieldText(of: element), NSMaxRange(range) <= (current as NSString).length,
               (current as NSString).substring(with: range) == expected else {
             report("The text changed, so that suggestion was skipped.")
             return
         }
-        var cfRange = CFRange(location: range.location, length: range.length)
-        guard let rangeValue = AXValueCreate(.cfRange, &cfRange),
-              AXUIElementSetAttributeValue(element, kAXSelectedTextRangeAttribute as CFString, rangeValue) == .success else {
+        guard select(range, expected: expected, in: element) else {
             report("This app does not allow Nogrammerly to edit its text. Use Copy suggestion instead.")
             return
         }
@@ -541,7 +541,7 @@ final class SystemWritingAssistant: NSObject, NSMenuDelegate {
         }
         // Some apps (notably Electron) report success without changing anything; check, then paste if needed.
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.2) { [weak self] in
-            guard let self, self.stringValue(of: element) == current, self.selectedRange(of: element) == range else { return }
+            guard let self, self.fieldText(of: element) == current, self.selectedRange(of: element) == range else { return }
             self.paste(replacement)
         }
     }
@@ -578,7 +578,94 @@ final class SystemWritingAssistant: NSObject, NSMenuDelegate {
 
     private func stringValue(of element: AXUIElement) -> String? { attribute(kAXValueAttribute, of: element) as? String }
 
+    private func parameterized(_ name: String, _ parameter: CFTypeRef, of element: AXUIElement) -> CFTypeRef? {
+        var value: CFTypeRef?
+        return AXUIElementCopyParameterizedAttributeValue(element, name as CFString, parameter, &value) == .success ? value : nil
+    }
+
+    private func rect(_ value: CFTypeRef?) -> CGRect? {
+        guard let value, CFGetTypeID(value) == AXValueGetTypeID() else { return nil }
+        var rect = CGRect.zero
+        return AXValueGetValue(value as! AXValue, .cgRect, &rect) ? rect : nil
+    }
+
+    // MARK: Text-marker fields (#35)
+    //
+    // WebKit's editable web views (Mail's compose body) have no AXValue text and no AXSelectedTextRange. Their text,
+    // selection and positions are reachable only through text markers. Offsets are converted with
+    // AXTextMarkerForIndex, and every converted range is read back and compared with the text it should hold, so a
+    // mapping that disagrees draws or replaces nothing rather than the wrong words.
+
+    private var markerFieldCache: (element: AXUIElement, usesMarkers: Bool)?
+
+    private func usesTextMarkers(_ element: AXUIElement) -> Bool {
+        if let cached = markerFieldCache, CFEqual(cached.element, element) { return cached.usesMarkers }
+        func supportsMarkerQueries() -> Bool {
+            var names: CFArray?
+            AXUIElementCopyParameterizedAttributeNames(element, &names)
+            let available = (names as? [String]) ?? []
+            return ["AXTextMarkerForIndex", "AXIndexForTextMarker", "AXStringForTextMarkerRange", "AXBoundsForTextMarkerRange",
+                    "AXTextMarkerRangeForUnorderedTextMarkers"]
+                .allSatisfy(available.contains)
+        }
+        // Ordinary text fields fail the first check, so they cost one extra AX call, once per focused element.
+        let usesMarkers = attribute(kAXSelectedTextRangeAttribute, of: element) == nil
+            && attribute("AXSelectedTextMarkerRange", of: element) != nil
+            && isSettable(kAXValueAttribute, of: element)   // editable; a read-only page can't take a value
+            && supportsMarkerQueries()
+        markerFieldCache = (element, usesMarkers)
+        return usesMarkers
+    }
+
+    /// The field's text: AXValue, or for a text-marker field the string between its start and end markers.
+    private func fieldText(of element: AXUIElement) -> String? {
+        guard usesTextMarkers(element) else { return stringValue(of: element) }
+        guard let start = attribute("AXStartTextMarker", of: element), let end = attribute("AXEndTextMarker", of: element),
+              let all = parameterized("AXTextMarkerRangeForUnorderedTextMarkers", [start, end] as CFArray, of: element) else { return nil }
+        return parameterized("AXStringForTextMarkerRange", all, of: element) as? String
+    }
+
+    /// The marker range for `range`, only if its start maps back to the same offset (so repeated text elsewhere
+    /// can't stand in for it) and it reads back as exactly `expected`, compared as UTF-16.
+    private func markerRange(_ range: NSRange, expected: String, in element: AXUIElement) -> CFTypeRef? {
+        guard let from = parameterized("AXTextMarkerForIndex", range.location as CFNumber, of: element),
+              let to = parameterized("AXTextMarkerForIndex", NSMaxRange(range) as CFNumber, of: element),
+              (parameterized("AXIndexForTextMarker", from, of: element) as? NSNumber)?.intValue == range.location,
+              let markers = parameterized("AXTextMarkerRangeForUnorderedTextMarkers", [from, to] as CFArray, of: element),
+              let actual = parameterized("AXStringForTextMarkerRange", markers, of: element) as? String,
+              actual.utf16.elementsEqual(expected.utf16) else { return nil }
+        return markers
+    }
+
+    /// Selects `range`, which must currently hold `expected`.
+    private func select(_ range: NSRange, expected: String, in element: AXUIElement) -> Bool {
+        if usesTextMarkers(element) {
+            guard let markers = markerRange(range, expected: expected, in: element),
+                  AXUIElementSetAttributeValue(element, "AXSelectedTextMarkerRange" as CFString, markers) == .success else { return false }
+            // A setter can report success without moving the selection; never paste over whatever was selected before.
+            return selectedRange(of: element) == range
+        }
+        var cfRange = CFRange(location: range.location, length: range.length)
+        guard let rangeValue = AXValueCreate(.cfRange, &cfRange) else { return false }
+        return AXUIElementSetAttributeValue(element, kAXSelectedTextRangeAttribute as CFString, rangeValue) == .success
+    }
+
     private func selectedRange(of element: AXUIElement) -> NSRange? {
+        if usesTextMarkers(element) {
+            // Mail's web area has no AXStartTextMarkerForTextMarkerRange; the HIServices accessors split the range locally.
+            guard let selection = attribute("AXSelectedTextMarkerRange", of: element),
+                  CFGetTypeID(selection) == AXTextMarkerRangeGetTypeID() else { return nil }
+            let start = AXTextMarkerRangeCopyStartMarker(selection as! AXTextMarkerRange)
+            let end = AXTextMarkerRangeCopyEndMarker(selection as! AXTextMarkerRange)
+            guard let from = (parameterized("AXIndexForTextMarker", start, of: element) as? NSNumber)?.intValue,
+                  let to = (parameterized("AXIndexForTextMarker", end, of: element) as? NSNumber)?.intValue, to >= from else { return nil }
+            // Trust the offsets only if the selected text sits at them in the snapshot the suggestions came from.
+            let range = NSRange(location: from, length: to - from), snapshot = text as NSString
+            guard NSMaxRange(range) <= snapshot.length,
+                  let selected = parameterized("AXStringForTextMarkerRange", selection, of: element) as? String,
+                  selected.utf16.elementsEqual(snapshot.substring(with: range).utf16) else { return nil }
+            return range
+        }
         guard let value = attribute(kAXSelectedTextRangeAttribute, of: element), CFGetTypeID(value) == AXValueGetTypeID() else { return nil }
         var range = CFRange()
         guard AXValueGetValue(value as! AXValue, .cfRange, &range) else { return nil }
@@ -586,6 +673,12 @@ final class SystemWritingAssistant: NSObject, NSMenuDelegate {
     }
 
     private func bounds(of range: NSRange, in element: AXUIElement) -> CGRect? {
+        if usesTextMarkers(element) {
+            guard NSMaxRange(range) <= (text as NSString).length,
+                  let markers = markerRange(range, expected: (text as NSString).substring(with: range), in: element),
+                  let rect = rect(parameterized("AXBoundsForTextMarkerRange", markers, of: element)), !rect.isEmpty else { return nil }
+            return rect
+        }
         if let rect = rangeBounds(range, in: element), !rect.isEmpty { return rect }
         // Some Electron fields (Slack 4.53, #25) answer AXBoundsForRange on the field with an empty rect, while each
         // paragraph's AXStaticText child answers correctly for its own text. Map the range onto that child.

@@ -15,7 +15,7 @@ Legend: ✅ works · ⚠️ works with a workaround or partly · ❌ doesn't wor
 | Terminal | n/a | n/a | n/a | Read-only scrollback is skipped on purpose. | Maintainer |
 | Microsoft Teams | ❓ | ❓ | ❓ | Help wanted: [#17](https://github.com/gaurabh-pei/nogrammerly/issues/17) | |
 | Microsoft Outlook (16.115) | ✅ | ✅ | ✅ | Underlines in the right place; right-click › Replace, ⌘Z and Rewrite sentence work. Harper flags names and place names in signatures ([#26](https://github.com/gaurabh-pei/nogrammerly/issues/26)). | Maintainer, 1 Dec 2026 |
-| Apple Mail | ❌ | ❌ | ❌ | The message body is an editable web view that doesn't report its text, selection or positions the usual way, so Nogrammerly doesn't see it yet ([#35](https://github.com/gaurabh-pei/nogrammerly/issues/35)). | Maintainer, 12 Dec 2026 |
+| Apple Mail | ✅ | ✅ | ✅ | From 1.5.3: underlines in the right place in a new message; right-click › Replace and Rewrite sentence (preview, then Accept) work. The message body is an editable web view, read through text markers ([#35](https://github.com/gaurabh-pei/nogrammerly/issues/35)). | Maintainer, 12 Dec 2026 |
 | Notes | ✅ | ✅ | ✅ | Underlines in the right place; right-click › Replace and Rewrite sentence (preview, then Accept) work. | Maintainer, 12 Dec 2026 |
 | Zoom (chat) | ❓ | ❓ | ❓ | | |
 | Google Chrome | ✅ | ✅ | ❓ | From 1.5.1: underlines in the right place, right-click › Replace and ⌘Z work. Earlier versions didn't see Chrome's text fields at all ([#21](https://github.com/gaurabh-pei/nogrammerly/issues/21)). | Maintainer, 1 Dec 2026 |
