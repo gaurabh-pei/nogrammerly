@@ -23,6 +23,8 @@ final class SystemWritingAssistant: NSObject, NSMenuDelegate {
     private var needsReanalysis = false
     private var suggestions: [WritingSuggestion] = []
     private var marks: [Mark] = []
+    /// Paragraph children of the focused field and their text, read once per layout pass for the #25 fallback.
+    private var paragraphs: (element: AXUIElement, children: [AXUIElement], texts: [String])?
     private var ignored = Set<String>()
     private var proofreadTask: Task<Void, Never>?
     private let overlay = UnderlineOverlay()
@@ -222,6 +224,7 @@ final class SystemWritingAssistant: NSObject, NSMenuDelegate {
 
     private func layoutMarks() {
         guard let element else { return }
+        paragraphs = nil
         let frame = visibleFrame(of: element)
         marks = suggestions.compactMap { suggestion in
             guard let rect = bounds(of: suggestion.range, in: element), rect.width > 0, rect.height > 0, rect.height < 120,
@@ -235,7 +238,7 @@ final class SystemWritingAssistant: NSObject, NSMenuDelegate {
 
     private func reset() {
         proofreadTask?.cancel()
-        element = nil; text = ""; suggestions = []; marks = []
+        element = nil; text = ""; suggestions = []; marks = []; paragraphs = nil
         overlay.orderOut(nil)
         fieldButton.orderOut(nil)
         statusItem.button?.title = "✦"
@@ -583,6 +586,22 @@ final class SystemWritingAssistant: NSObject, NSMenuDelegate {
     }
 
     private func bounds(of range: NSRange, in element: AXUIElement) -> CGRect? {
+        if let rect = rangeBounds(range, in: element), !rect.isEmpty { return rect }
+        // Some Electron fields (Slack 4.53, #25) answer AXBoundsForRange on the field with an empty rect, while each
+        // paragraph's AXStaticText child answers correctly for its own text. Map the range onto that child.
+        // Read the children once per layout pass, not once per suggestion. Map against `text`, the snapshot the
+        // suggestions were computed from: if the field has changed since, its paragraphs won't match and nothing is drawn.
+        if paragraphs.map({ !CFEqual($0.element, element) }) ?? true {
+            let children = staticTextDescendants(of: element)
+            paragraphs = (element, children, children.map { stringValue(of: $0) ?? "" })
+        }
+        guard let paragraphs, !paragraphs.children.isEmpty,
+              let (index, childRange) = Self.childRange(of: range, in: text, childTexts: paragraphs.texts),
+              let rect = rangeBounds(childRange, in: paragraphs.children[index]), !rect.isEmpty else { return nil }
+        return rect
+    }
+
+    private func rangeBounds(_ range: NSRange, in element: AXUIElement) -> CGRect? {
         var cfRange = CFRange(location: range.location, length: range.length)
         guard let rangeValue = AXValueCreate(.cfRange, &cfRange) else { return nil }
         var value: CFTypeRef?
@@ -590,6 +609,40 @@ final class SystemWritingAssistant: NSObject, NSMenuDelegate {
               let value, CFGetTypeID(value) == AXValueGetTypeID() else { return nil }
         var rect = CGRect.zero
         return AXValueGetValue(value as! AXValue, .cgRect, &rect) ? rect : nil
+    }
+
+    /// AXStaticText descendants in document order, bounded so a huge field can't stall the overlay.
+    private func staticTextDescendants(of element: AXUIElement) -> [AXUIElement] {
+        var found: [AXUIElement] = []
+        var visited = 0
+        func walk(_ node: AXUIElement, depth: Int) {
+            guard depth < 6, found.count < 200, visited < 600,
+                  let children = attribute(kAXChildrenAttribute, of: node) as? [AXUIElement] else { return }
+            for child in children where found.count < 200 && visited < 600 {
+                visited += 1
+                if attribute(kAXRoleAttribute, of: child) as? String == kAXStaticTextRole as String { found.append(child) }
+                else { walk(child, depth: depth + 1) }
+            }
+        }
+        walk(element, depth: 0)
+        return found
+    }
+
+    /// Finds the child whose text contains `range` of the field's `value`, and the range relative to that child.
+    /// Children are located in order (each search starts where the previous child ended), so repeated text maps to
+    /// the right paragraph. Returns nil when the range spans children or a child's text isn't found in the value.
+    nonisolated static func childRange(of range: NSRange, in value: String, childTexts: [String]) -> (index: Int, range: NSRange)? {
+        let ns = value as NSString
+        var cursor = 0
+        for (index, text) in childTexts.enumerated() where !text.isEmpty {
+            let found = ns.range(of: text, range: NSRange(location: cursor, length: ns.length - cursor))
+            guard found.location != NSNotFound else { return nil }
+            if range.location >= found.location, NSMaxRange(range) <= NSMaxRange(found) {
+                return (index, NSRange(location: range.location - found.location, length: range.length))
+            }
+            cursor = NSMaxRange(found)
+        }
+        return nil
     }
 
     private func elementFrame(_ element: AXUIElement) -> CGRect? {
