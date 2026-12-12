@@ -604,7 +604,8 @@ final class SystemWritingAssistant: NSObject, NSMenuDelegate {
             var names: CFArray?
             AXUIElementCopyParameterizedAttributeNames(element, &names)
             let available = (names as? [String]) ?? []
-            return ["AXTextMarkerForIndex", "AXIndexForTextMarker", "AXStringForTextMarkerRange", "AXBoundsForTextMarkerRange"]
+            return ["AXTextMarkerForIndex", "AXIndexForTextMarker", "AXStringForTextMarkerRange", "AXBoundsForTextMarkerRange",
+                    "AXTextMarkerRangeForUnorderedTextMarkers"]
                 .allSatisfy(available.contains)
         }
         // Ordinary text fields fail the first check, so they cost one extra AX call, once per focused element.
@@ -624,20 +625,25 @@ final class SystemWritingAssistant: NSObject, NSMenuDelegate {
         return parameterized("AXStringForTextMarkerRange", all, of: element) as? String
     }
 
-    /// The marker range for `range`, only if it reads back as `expected`.
+    /// The marker range for `range`, only if its start maps back to the same offset (so repeated text elsewhere
+    /// can't stand in for it) and it reads back as exactly `expected`, compared as UTF-16.
     private func markerRange(_ range: NSRange, expected: String, in element: AXUIElement) -> CFTypeRef? {
         guard let from = parameterized("AXTextMarkerForIndex", range.location as CFNumber, of: element),
               let to = parameterized("AXTextMarkerForIndex", NSMaxRange(range) as CFNumber, of: element),
+              (parameterized("AXIndexForTextMarker", from, of: element) as? NSNumber)?.intValue == range.location,
               let markers = parameterized("AXTextMarkerRangeForUnorderedTextMarkers", [from, to] as CFArray, of: element),
-              parameterized("AXStringForTextMarkerRange", markers, of: element) as? String == expected else { return nil }
+              let actual = parameterized("AXStringForTextMarkerRange", markers, of: element) as? String,
+              actual.utf16.elementsEqual(expected.utf16) else { return nil }
         return markers
     }
 
     /// Selects `range`, which must currently hold `expected`.
     private func select(_ range: NSRange, expected: String, in element: AXUIElement) -> Bool {
         if usesTextMarkers(element) {
-            guard let markers = markerRange(range, expected: expected, in: element) else { return false }
-            return AXUIElementSetAttributeValue(element, "AXSelectedTextMarkerRange" as CFString, markers) == .success
+            guard let markers = markerRange(range, expected: expected, in: element),
+                  AXUIElementSetAttributeValue(element, "AXSelectedTextMarkerRange" as CFString, markers) == .success else { return false }
+            // A setter can report success without moving the selection; never paste over whatever was selected before.
+            return selectedRange(of: element) == range
         }
         var cfRange = CFRange(location: range.location, length: range.length)
         guard let rangeValue = AXValueCreate(.cfRange, &cfRange) else { return false }
@@ -653,7 +659,12 @@ final class SystemWritingAssistant: NSObject, NSMenuDelegate {
             let end = AXTextMarkerRangeCopyEndMarker(selection as! AXTextMarkerRange)
             guard let from = (parameterized("AXIndexForTextMarker", start, of: element) as? NSNumber)?.intValue,
                   let to = (parameterized("AXIndexForTextMarker", end, of: element) as? NSNumber)?.intValue, to >= from else { return nil }
-            return NSRange(location: from, length: to - from)
+            // Trust the offsets only if the selected text sits at them in the snapshot the suggestions came from.
+            let range = NSRange(location: from, length: to - from), snapshot = text as NSString
+            guard NSMaxRange(range) <= snapshot.length,
+                  let selected = parameterized("AXStringForTextMarkerRange", selection, of: element) as? String,
+                  selected.utf16.elementsEqual(snapshot.substring(with: range).utf16) else { return nil }
+            return range
         }
         guard let value = attribute(kAXSelectedTextRangeAttribute, of: element), CFGetTypeID(value) == AXValueGetTypeID() else { return nil }
         var range = CFRange()
