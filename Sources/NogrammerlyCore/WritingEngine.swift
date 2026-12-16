@@ -108,6 +108,24 @@ public enum WritingEngine {
         }
     }
 
+    /// The suggestions Fix All can apply, in text order: each has a fix that changes something, still matches the text,
+    /// and does not overlap an earlier one (on a tie the shorter range wins, so the result never depends on input order).
+    /// Apply them last to first so earlier ranges stay valid.
+    public static func fixable(_ suggestions: [WritingSuggestion], in text: String) -> [WritingSuggestion] {
+        let nsText = text as NSString
+        var chosen: [WritingSuggestion] = []
+        let candidates = suggestions.filter { $0.replacement != nil && $0.replacement != $0.original }
+            .sorted { ($0.range.location, $0.range.length) < ($1.range.location, $1.range.length) }
+        for s in candidates {
+            guard s.range.location >= 0, s.range.location != NSNotFound, s.range.length >= 0,
+                  s.range.length <= nsText.length - s.range.location,
+                  nsText.substring(with: s.range) == s.original else { continue }
+            if let last = chosen.last, s.range.location < NSMaxRange(last.range) || s.range.location == last.range.location { continue }
+            chosen.append(s)
+        }
+        return chosen
+    }
+
     /// Range of the sentence containing `range`, without trailing whitespace.
     public static func sentenceRange(containing range: NSRange, in text: String) -> NSRange {
         let nsText = text as NSString

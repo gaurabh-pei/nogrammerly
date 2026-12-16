@@ -30,6 +30,10 @@ final class SystemWritingAssistant: NSObject, NSMenuDelegate {
     private let overlay = UnderlineOverlay()
     private lazy var fieldButton = FieldButtonPanel { [weak self] in self?.showFieldMenu() }
     private let rewritePanel = RewritePanel()
+    /// ⌘⇧1 while everywhere mode runs and the Settings option is on; nil otherwise or when another app holds it.
+    private var fixAllHotKey: HotKey?
+    /// True while Fix All applies its fixes one by one, so a second press cannot interleave with the first.
+    private var isApplyingFixes = false
     /// The selection a right-click landed on; `rect` is in Accessibility screen coordinates.
     private struct Selection { let element: AXUIElement; let range: NSRange; let text: String; let rect: CGRect; let location: CGPoint }
     private var menuSelection: Selection?
@@ -69,7 +73,8 @@ final class SystemWritingAssistant: NSObject, NSMenuDelegate {
         NSWorkspace.shared.notificationCenter.addObserver(self, selector: #selector(appActivated), name: NSWorkspace.didActivateApplicationNotification, object: nil)
         if let app = NSWorkspace.shared.frontmostApplication { exposeAccessibility(of: app) }
         pollTimer = Timer.scheduledTimer(withTimeInterval: 0.5, repeats: true) { [weak self] _ in MainActor.assumeIsolated { self?.poll() } }
-        report("Everywhere mode is on. Right-click an underlined word in any app for suggestions.")
+        report("Everywhere mode is on. Right-click an underlined word in any app for suggestions."
+            + (updateFixAllShortcut().map { " " + $0 } ?? ""))
     }
 
     /// Re-checks the focused field on the next poll even if its text has not changed (e.g. once Harper is ready).
@@ -81,9 +86,21 @@ final class SystemWritingAssistant: NSObject, NSMenuDelegate {
         if HarperEngine.same(text, caughtUp) { needsReanalysis = true }
     }
 
+    /// Registers ⌘⇧1 when everywhere mode runs and the Settings option is on, and releases it otherwise.
+    /// Returns a note for the user when the shortcut could not be registered.
+    @discardableResult
+    func updateFixAllShortcut() -> String? {
+        guard isRunning, AppPreferences().fixAllShortcut else { fixAllHotKey?.unregister(); fixAllHotKey = nil; return nil }
+        guard fixAllHotKey == nil else { return nil }
+        let key = HotKey.fixAllKey
+        fixAllHotKey = HotKey(keyCode: key.keyCode, modifiers: key.modifiers) { [weak self] in self?.fixFocusedField() }
+        return fixAllHotKey == nil ? "\(key.display) is already a global shortcut in another app, so Fix All has no shortcut." : nil
+    }
+
     func stop() {
         pollTimer?.invalidate(); pollTimer = nil
         permissionTimer?.invalidate(); permissionTimer = nil
+        fixAllHotKey?.unregister(); fixAllHotKey = nil
         if let eventTap { CGEvent.tapEnable(tap: eventTap, enable: false) }
         rewritePanel.close()
         NSWorkspace.shared.notificationCenter.removeObserver(self)
@@ -414,6 +431,10 @@ final class SystemWritingAssistant: NSObject, NSMenuDelegate {
         toggle.target = self
         let login = menu.addItem(withTitle: "Launch at Login", action: #selector(toggleLaunchAtLogin), keyEquivalent: "")
         login.target = self; login.state = LaunchAtLogin.isEnabled ? .on : .off
+        if isRunning, AppPreferences().fixAllShortcut, fixAllHotKey == nil {
+            let shortcut = menu.addItem(withTitle: "Fix All shortcut unavailable: another app uses \(HotKey.fixAllKey.display)", action: nil, keyEquivalent: "")
+            shortcut.isEnabled = false
+        }
         let open = menu.addItem(withTitle: "Open Nogrammerly", action: #selector(openApp), keyEquivalent: "")
         open.target = self
         let settings = menu.addItem(withTitle: "Settings…", action: #selector(openSettings), keyEquivalent: ",")
@@ -426,6 +447,14 @@ final class SystemWritingAssistant: NSObject, NSMenuDelegate {
 
     /// Suggestions for the focused field plus rewrite actions; shared by the floating field button and the menu-bar icon.
     private func addFieldItems(to menu: NSMenu) {
+        let count = WritingEngine.fixable(suggestions, in: text).count
+        if count >= 2, !isApplyingFixes {
+            let fix = menu.addItem(withTitle: "Fix All \(count)", action: #selector(fixAll), keyEquivalent: fixAllHotKey == nil ? "" : "1")
+            if fixAllHotKey != nil { fix.keyEquivalentModifierMask = [.command, .shift] }
+            fix.target = self
+            fix.toolTip = "Applies every suggested fix, one at a time, so formatting between them is kept."
+            menu.addItem(.separator())
+        }
         addSuggestionSubmenus(suggestions, to: menu)
         if !suggestions.isEmpty { menu.addItem(.separator()) }
         if let element, let selection = selectedRange(of: element), selection.length > 0 {
@@ -466,6 +495,54 @@ final class SystemWritingAssistant: NSObject, NSMenuDelegate {
     @objc private func openSetup() { onOpenSetup?() }
 
     // MARK: Actions
+
+    /// The menu's Fix All: re-reads the field first, since the user may have typed since the last poll.
+    @objc private func fixAll() {
+        guard let element else { return }
+        fixEverything(in: element)
+    }
+
+    /// ⌘⇧1 from any app. No text field, or nothing to fix: a beep, so the key never seems to do nothing.
+    /// Pressed in Nogrammerly itself, or while a Fix All is still running, it does nothing.
+    private func fixFocusedField() {
+        guard NSWorkspace.shared.frontmostApplication?.processIdentifier != getpid(), !isApplyingFixes else { return }
+        guard isRunning, let focused = focusedTextElement() else { NSSound.beep(); return }
+        if !fixEverything(in: focused) { NSSound.beep() }
+    }
+
+    /// Checks `field` afresh and applies its fixes. False when the field is empty, too long or has nothing to fix.
+    @discardableResult
+    private func fixEverything(in field: AXUIElement) -> Bool {
+        guard !isApplyingFixes, let value = fieldText(of: field), !value.isEmpty,
+              (value as NSString).length <= WritingEngine.maxLength else { return false }
+        if element == nil || !CFEqual(element, field) || !value.utf16.elementsEqual(text.utf16) || needsReanalysis {
+            element = field
+            text = value
+            suggestions = MacWritingEngine.analyze(value).suggestions.filter { !ignored.contains($0.ignoreKey) }
+        }
+        // The overlay and field button are redrawn by the next poll, whatever happens below.
+        needsReanalysis = true
+        let fixes = WritingEngine.fixable(suggestions, in: text)
+        guard !fixes.isEmpty else { return false }
+        applyFixes(fixes.reversed(), in: field)
+        return true
+    }
+
+    /// Applies fixes one at a time, last in the text first so earlier ranges stay valid. Each is a separate edit, so
+    /// links, mentions and formatting between fixes survive; each still checks that its text has not changed. The
+    /// pause between edits lets replaceText's paste fallback (for Electron apps) finish before the next one starts.
+    private func applyFixes(_ fixes: [WritingSuggestion], in field: AXUIElement) {
+        guard let fix = fixes.first, isRunning, let replacement = fix.replacement else {
+            isApplyingFixes = false
+            needsReanalysis = true
+            return
+        }
+        isApplyingFixes = true
+        replaceText(in: field, range: fix.range, expected: fix.original, with: replacement)
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { [weak self] in
+            self?.applyFixes(Array(fixes.dropFirst()), in: field)
+        }
+    }
 
     @objc private func replace(_ sender: NSMenuItem) {
         guard let element, let suggestion = suggestion(for: sender), let replacement = suggestion.replacement else { return }
