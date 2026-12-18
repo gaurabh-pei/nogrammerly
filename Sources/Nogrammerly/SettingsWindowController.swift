@@ -9,6 +9,7 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate {
     private let hideFromDock = NSButton(checkboxWithTitle: "Hide Nogrammerly from the Dock", target: nil, action: nil)
     private let launchAtLogin = NSButton(checkboxWithTitle: "Launch at Login", target: nil, action: nil)
     private let everywhereMode = NSButton(checkboxWithTitle: "Enable Everywhere mode", target: nil, action: nil)
+    private let fixAllShortcut = NSButton(checkboxWithTitle: "Fix All with \(HotKey.fixAllKey.display) in any app", target: nil, action: nil)
     private let accessibilityStatus = NSTextField(labelWithString: "")
     private let appleIntelligenceStatus = NSTextField(labelWithString: "")
     private let message = NSTextField(labelWithString: "")
@@ -16,7 +17,7 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate {
     init(assistant: SystemWritingAssistant) {
         self.assistant = assistant
         let window = NSWindow(
-            contentRect: NSRect(x: 0, y: 0, width: 500, height: 430),
+            contentRect: NSRect(x: 0, y: 0, width: 500, height: 500),
             styleMask: [.titled, .closable],
             backing: .buffered,
             defer: false
@@ -50,9 +51,12 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate {
         launchAtLogin.action = #selector(toggleLaunchAtLogin)
         everywhereMode.target = self
         everywhereMode.action = #selector(toggleEverywhereMode)
+        fixAllShortcut.target = self
+        fixAllShortcut.action = #selector(changeFixAllShortcut)
 
         let dockDetail = detail("Keep Nogrammerly available from the ✦ menu-bar icon without showing it in the Dock or Command-Tab switcher. Changing this requires a restart.")
         let everywhereDetail = detail("Checks writing in TextEdit, Notes, Slack and other supported apps through Accessibility.")
+        let fixAllDetail = detail("Applies every suggested fix in the focused field. While this is on and everywhere mode is running, \(HotKey.fixAllKey.display) does nothing else in other apps (Xcode, for example, uses it).")
 
         let accessibilityButton = button("Open Accessibility Settings", action: #selector(openAccessibilitySettings))
         let appleIntelligenceButton = button("Open Apple Intelligence Settings", action: #selector(openAppleIntelligenceSettings))
@@ -79,6 +83,7 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate {
             launchAtLogin,
             hideFromDock, dockDetail,
             everywhereMode, everywhereDetail,
+            fixAllShortcut, fixAllDetail,
             separator(), accessibilityRow,
             appleRow,
             message,
@@ -99,6 +104,7 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate {
             stack.bottomAnchor.constraint(equalTo: root.bottomAnchor),
             dockDetail.widthAnchor.constraint(equalTo: stack.widthAnchor, constant: -64),
             everywhereDetail.widthAnchor.constraint(equalTo: stack.widthAnchor, constant: -64),
+            fixAllDetail.widthAnchor.constraint(equalTo: stack.widthAnchor, constant: -64),
             message.widthAnchor.constraint(equalTo: stack.widthAnchor, constant: -64)
         ])
         return root
@@ -128,6 +134,7 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate {
         hideFromDock.state = preferences.hideFromDock ? .on : .off
         launchAtLogin.state = LaunchAtLogin.isEnabled ? .on : .off
         everywhereMode.state = assistant.isRunning || assistant.isWaitingForAccessibility ? .on : .off
+        fixAllShortcut.state = preferences.fixAllShortcut ? .on : .off
         let hasAccessibility = AXIsProcessTrusted()
         if hasAccessibility { accessibilityStatus.stringValue = "Accessibility: allowed" }
         else if assistant.isWaitingForAccessibility { accessibilityStatus.stringValue = "Accessibility: waiting for permission…" }
@@ -148,6 +155,11 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate {
 
     @objc private func toggleEverywhereMode(_ sender: NSButton) {
         assistant.toggleEverywhereMode()
+    }
+
+    @objc private func changeFixAllShortcut(_ sender: NSButton) {
+        preferences.fixAllShortcut = sender.state == .on
+        message.stringValue = assistant.updateFixAllShortcut() ?? ""
     }
 
     @objc private func openAccessibilitySettings() {
