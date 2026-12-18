@@ -51,6 +51,18 @@ import Testing
         ("Don't let them to rush you.", "Don't let them rush you."),
         ("I SEEN IT.", "I SAW IT."),
         ("We look forward to work with you.", "We look forward to working with you."),
+        // Review on #39.
+        ("Did she likes the plan?", "Did she like the plan?"),
+        ("Did he goes there often?", "Did he go there often?"),
+        ("There is two people waiting.", "There are two people waiting."),
+        ("There's three men on the call.", "There are three men on the call."),
+        ("Less reps showed up today.", "Fewer reps showed up today."),
+        ("I saw it. Did you went there?", "I saw it. Did you go there?"),
+        ("Fixed it. Does she likes it now?", "Fixed it. Does she like it now?"),
+        ("Why does she likes it?", "Why does she like it?"),
+        ("So did you went there?", "So did you go there?"),
+        ("Didn't you knew about it?", "Didn't you know about it?"),
+        ("Great call. Less meetings next week.", "Great call. Fewer meetings next week."),
     ])
     func fixesTheMistake(_ wrong: String, _ right: String) {
         #expect(Self.fixed(wrong) == right)
@@ -126,6 +138,15 @@ import Testing
         "The app\nlets go of the lock.",
         "Me and I went.",
         "Did you left-click it?",
+        "Fix Less errors in the stylesheet.",
+        "How he did it goes back to training.",
+        // Review of the #39 follow-up (agy, 2026-12-17).
+        "How the team did it works well.",
+        "The way John did it makes sense.",
+        "If you didn't it means you skipped it.",
+        "How he\ndid it goes back to training.",
+        "How it\u{00A0}does this works is clever.",
+        "There's two children's toys here.",
     ])
     func leavesCorrectTextAlone(_ text: String) {
         #expect(Self.flags(text).isEmpty, "\(text) → \(Self.flags(text))")
@@ -135,6 +156,15 @@ import Testing
         let findings = GrammarRules.findings(in: "Please advice. I seen it.")
         #expect(findings.count == 2)
         #expect(findings.allSatisfy { $0.kind == .correctness && !$0.explanation.isEmpty })
+    }
+
+    /// A long text full of matches stays fast: the overlap and context checks are bounded.
+    @Test func manyMatchesStayFast() {
+        let text = String(repeating: "I seen it. Did you went? There is three reasons. ", count: 400)
+        let start = Date()
+        let findings = GrammarRules.findings(in: text)
+        #expect(findings.count == 1200, "\(findings.count) \(Set(findings.map(\.original)))")
+        #expect(Date().timeIntervalSince(start) < 1)
     }
 
     @Test func analyzeIncludesGrammarFindings() {
