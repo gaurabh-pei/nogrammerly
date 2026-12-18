@@ -31,7 +31,7 @@ Powered by the AI built into your device: Apple Intelligence on Mac and iPhone, 
 
 | | 🍎 Mac | 🪟 Windows (beta) | 📱 iPhone/iPad (beta) |
 |---|---|---|---|
-| Works straight away | Spelling, grammar and style checks | Spelling and style checks | Spelling and style checks |
+| Works straight away | Spelling, grammar and style checks | Spelling and style checks | Spelling, style and common grammar checks |
 | Also needs | macOS 26+ with Apple Intelligence for AI proofreading and rewrites | A Copilot+ PC with Developer Mode on for AI (Phi Silica) | Apple Intelligence for grammar and rewrites |
 | One-time setup | Allow it in **Privacy & Security** (not notarized yet), then grant **Accessibility** | **More info › Run anyway** (not code-signed yet) | Sideload with your Apple ID, then turn on the keyboard |
 | Runs on | macOS 14+, Apple silicon | Windows 10 2004+ or 11, x64 or Arm | iOS 26+ |
@@ -187,7 +187,7 @@ With a free Apple ID, Apple makes sideloaded apps stop opening after 7 days unti
 | Requirement | |
 |---|---|
 | 📱 iOS | iOS 26 or later, on iPhone or iPad |
-| 🧠 AI checks & rewrites | Apple Intelligence turned on. Without it you still get spelling and style checks (iOS has no built-in grammar checker, so grammar comes from the AI). |
+| 🧠 AI checks & rewrites | Apple Intelligence turned on. Without it you still get spelling, style and common grammar checks (iOS has no built-in grammar checker, so fuller grammar checks come from the AI). |
 | 🔑 Permission | None. The keyboard runs without Full Access. |
 
 A keyboard can only see the text before the cursor (some apps share only the current paragraph), so fixes apply to what you've just typed. The [iOS guide](iOS/README.md) covers building and testing.

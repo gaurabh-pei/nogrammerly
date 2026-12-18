@@ -45,7 +45,8 @@ public enum WritingEngine {
     /// The macOS app uses this for its optional Harper sidecar; `analyze(_:)` is `primary: [], systemChecker: true`.
     public static func analyze(_ text: String, primary: [WritingSuggestion], systemChecker: Bool) -> WritingAnalysis {
         let nsText = text as NSString
-        var suggestions: [WritingSuggestion] = []
+        // Grammar patterns first: where one overlaps a style rule, the grammar fix is the one to show.
+        var suggestions: [WritingSuggestion] = GrammarRules.findings(in: text)
         for rule in styleRules {
             for range in wordRanges(of: rule.phrase, in: text) {
                 if let skip = skipWhenFollowedBy[rule.phrase],
