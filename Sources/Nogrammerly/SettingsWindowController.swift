@@ -56,7 +56,7 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate {
 
         let dockDetail = detail("Keep Nogrammerly available from the ✦ menu-bar icon without showing it in the Dock or Command-Tab switcher. Changing this requires a restart.")
         let everywhereDetail = detail("Checks writing in TextEdit, Notes, Slack and other supported apps through Accessibility.")
-        let fixAllDetail = detail("Applies every suggested fix in the focused field. While this is on, \(HotKey.fixAllKey.display) does nothing else in other apps (Xcode, for example, uses it).")
+        let fixAllDetail = detail("Applies every suggested fix in the focused field. While this is on and everywhere mode is running, \(HotKey.fixAllKey.display) does nothing else in other apps (Xcode, for example, uses it).")
 
         let accessibilityButton = button("Open Accessibility Settings", action: #selector(openAccessibilitySettings))
         let appleIntelligenceButton = button("Open Apple Intelligence Settings", action: #selector(openAppleIntelligenceSettings))

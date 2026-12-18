@@ -16,8 +16,15 @@ final class HotKey {
     /// ⌘⇧1: fix every suggestion in the focused field.
     static let fixAllKey = (keyCode: UInt32(kVK_ANSI_1), modifiers: UInt32(cmdKey | shiftKey), display: "⌘⇧1")
 
-    /// Nil when another app already registered the combination as a global shortcut, or registration fails.
-    init?(keyCode: UInt32, modifiers: UInt32, action: @escaping () -> Void) {
+    /// Why a shortcut could not be registered.
+    struct Failure: Error {
+        let status: OSStatus
+        /// Another app already registered the combination as a global shortcut.
+        var takenByAnotherApp: Bool { status == OSStatus(eventHotKeyExistsErr) }
+    }
+
+    /// Throws when another app already registered the combination as a global shortcut, or registration fails.
+    init(keyCode: UInt32, modifiers: UInt32, action: @escaping () -> Void) throws(Failure) {
         self.action = action
         id = Self.nextID
         Self.nextID += 1
@@ -36,11 +43,12 @@ final class HotKey {
                 return noErr
             }
         }, 1, &type, context, &handler)
+        guard installed == noErr else { throw Failure(status: installed) }
         let hotKeyID = EventHotKeyID(signature: Self.signature, id: id)
-        guard installed == noErr,
-              RegisterEventHotKey(keyCode, modifiers, hotKeyID, GetApplicationEventTarget(), 0, &ref) == noErr else {
+        let registered = RegisterEventHotKey(keyCode, modifiers, hotKeyID, GetApplicationEventTarget(), 0, &ref)
+        guard registered == noErr else {
             unregister()
-            return nil
+            throw Failure(status: registered)
         }
     }
 

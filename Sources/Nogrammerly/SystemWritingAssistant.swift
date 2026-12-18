@@ -34,6 +34,13 @@ final class SystemWritingAssistant: NSObject, NSMenuDelegate {
     private var fixAllHotKey: HotKey?
     /// True while Fix All applies its fixes one by one, so a second press cannot interleave with the first.
     private var isApplyingFixes = false
+    /// Bumped by every Fix All and by stop(), so a pending step of an earlier batch knows it no longer applies.
+    private var fixBatch = 0
+    /// The user's clipboard, saved at a batch's first paste fallback and restored once when the batch ends, so
+    /// overlapping pastes never save one of the replacements as "the user's clipboard".
+    private var batchClipboard: [[(NSPasteboard.PasteboardType, Data)]]?
+    /// Why the Fix All shortcut could not be registered, for the menu.
+    private var fixAllShortcutProblem: String?
     /// The selection a right-click landed on; `rect` is in Accessibility screen coordinates.
     private struct Selection { let element: AXUIElement; let range: NSRange; let text: String; let rect: CGRect; let location: CGPoint }
     private var menuSelection: Selection?
@@ -93,14 +100,24 @@ final class SystemWritingAssistant: NSObject, NSMenuDelegate {
         guard isRunning, AppPreferences().fixAllShortcut else { fixAllHotKey?.unregister(); fixAllHotKey = nil; return nil }
         guard fixAllHotKey == nil else { return nil }
         let key = HotKey.fixAllKey
-        fixAllHotKey = HotKey(keyCode: key.keyCode, modifiers: key.modifiers) { [weak self] in self?.fixFocusedField() }
-        return fixAllHotKey == nil ? "\(key.display) is already a global shortcut in another app, so Fix All has no shortcut." : nil
+        do {
+            fixAllHotKey = try HotKey(keyCode: key.keyCode, modifiers: key.modifiers) { [weak self] in self?.fixFocusedField() }
+            fixAllShortcutProblem = nil
+        } catch {
+            fixAllShortcutProblem = error.takenByAnotherApp
+                ? "another app uses \(key.display)"
+                : "\(key.display) could not be registered (error \(error.status))"
+        }
+        return fixAllShortcutProblem.map { "Fix All has no shortcut: \($0)." }
     }
 
     func stop() {
         pollTimer?.invalidate(); pollTimer = nil
         permissionTimer?.invalidate(); permissionTimer = nil
         fixAllHotKey?.unregister(); fixAllHotKey = nil
+        // A Fix All still running stops here; its pending step sees the new batch number and does nothing.
+        fixBatch += 1
+        if isApplyingFixes { finishFixes(restoreAfter: Self.pasteSettle) }
         if let eventTap { CGEvent.tapEnable(tap: eventTap, enable: false) }
         rewritePanel.close()
         NSWorkspace.shared.notificationCenter.removeObserver(self)
@@ -431,8 +448,8 @@ final class SystemWritingAssistant: NSObject, NSMenuDelegate {
         toggle.target = self
         let login = menu.addItem(withTitle: "Launch at Login", action: #selector(toggleLaunchAtLogin), keyEquivalent: "")
         login.target = self; login.state = LaunchAtLogin.isEnabled ? .on : .off
-        if isRunning, AppPreferences().fixAllShortcut, fixAllHotKey == nil {
-            let shortcut = menu.addItem(withTitle: "Fix All shortcut unavailable: another app uses \(HotKey.fixAllKey.display)", action: nil, keyEquivalent: "")
+        if isRunning, AppPreferences().fixAllShortcut, fixAllHotKey == nil, let problem = fixAllShortcutProblem {
+            let shortcut = menu.addItem(withTitle: "Fix All shortcut unavailable: \(problem)", action: nil, keyEquivalent: "")
             shortcut.isEnabled = false
         }
         let open = menu.addItem(withTitle: "Open Nogrammerly", action: #selector(openApp), keyEquivalent: "")
@@ -496,10 +513,11 @@ final class SystemWritingAssistant: NSObject, NSMenuDelegate {
 
     // MARK: Actions
 
-    /// The menu's Fix All: re-reads the field first, since the user may have typed since the last poll.
+    /// The menu's Fix All: uses the field that has focus now (it may have changed since the last poll) and
+    /// re-reads it first, since the user may have typed since then. No focused field: nothing to fix.
     @objc private func fixAll() {
-        guard let element else { return }
-        fixEverything(in: element)
+        guard let field = focusedTextElement() else { return }
+        fixEverything(in: field)
     }
 
     /// ⌘⇧1 from any app. No text field, or nothing to fix: a beep, so the key never seems to do nothing.
@@ -515,37 +533,71 @@ final class SystemWritingAssistant: NSObject, NSMenuDelegate {
     private func fixEverything(in field: AXUIElement) -> Bool {
         guard !isApplyingFixes, let value = fieldText(of: field), !value.isEmpty,
               (value as NSString).length <= WritingEngine.maxLength else { return false }
-        if element == nil || !CFEqual(element, field) || !value.utf16.elementsEqual(text.utf16) || needsReanalysis {
-            element = field
-            text = value
-            suggestions = MacWritingEngine.analyze(value).suggestions.filter { !ignored.contains($0.ignoreKey) }
-        }
+        // Always a full pass: the poll's pass stops waiting for Harper after mainThreadBudget and finishes in the
+        // background, so its suggestions can lack findings Harper had not returned yet. Fix All was asked for, so
+        // it waits for Harper (at most 1 s).
+        element = field
+        text = value
+        suggestions = MacWritingEngine.analyze(value, harper: HarperEngine.shared).suggestions.filter { !ignored.contains($0.ignoreKey) }
         // The overlay and field button are redrawn by the next poll, whatever happens below.
         needsReanalysis = true
         let fixes = WritingEngine.fixable(suggestions, in: text)
         guard !fixes.isEmpty else { return false }
-        applyFixes(fixes.reversed(), in: field)
+        fixBatch += 1
+        isApplyingFixes = true
+        applyFixes(fixes.reversed(), in: field, original: value, batch: fixBatch)
         return true
     }
 
     /// Applies fixes one at a time, last in the text first so earlier ranges stay valid. Each is a separate edit, so
     /// links, mentions and formatting between fixes survive; each still checks that its text has not changed. The
     /// pause between edits lets replaceText's paste fallback (for Electron apps) finish before the next one starts.
-    private func applyFixes(_ fixes: [WritingSuggestion], in field: AXUIElement) {
-        guard let fix = fixes.first, isRunning, let replacement = fix.replacement else {
-            isApplyingFixes = false
-            needsReanalysis = true
-            return
+    /// The batch stops when focus leaves `field` (a paste fallback would land in the other app) or when the text
+    /// before the next fix no longer matches `original` (the user typed above it, so its range points elsewhere).
+    /// Fixes run from the end of the text, so the batch's own edits never move the text before the next one.
+    private func applyFixes(_ fixes: [WritingSuggestion], in field: AXUIElement, original: String, batch: Int) {
+        guard batch == fixBatch else { return }
+        guard let fix = fixes.first, isRunning, let replacement = fix.replacement else { finishFixes(); return }
+        guard isFocused(field) else {
+            report("Fix All stopped because another field or app took the focus.")
+            finishFixes(); return
         }
-        isApplyingFixes = true
-        replaceText(in: field, range: fix.range, expected: fix.original, with: replacement)
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { [weak self] in
-            self?.applyFixes(Array(fixes.dropFirst()), in: field)
+        let before = NSMaxRange(fix.range)
+        guard let current = fieldText(of: field) as NSString?, current.length >= before,
+              current.substring(to: before) == (original as NSString).substring(to: before) else {
+            report("The text changed, so Fix All stopped.")
+            finishFixes(); return
+        }
+        replaceText(in: field, range: fix.range, expected: fix.original, with: replacement, inBatch: true,
+                    stillWanted: { [weak self] in self?.fixBatch == batch && self?.isRunning == true }) { [weak self] in
+            // A short gap after each settled edit, so the app has applied it before the next selection.
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) {
+                self?.applyFixes(Array(fixes.dropFirst()), in: field, original: original, batch: batch)
+            }
         }
     }
 
+    /// Every step waits for its paste to settle, so a batch that ends normally restores the clipboard at once;
+    /// stop() can end it mid-paste and passes `pasteSettle`.
+    private func finishFixes(restoreAfter delay: TimeInterval = 0) {
+        isApplyingFixes = false
+        needsReanalysis = true
+        guard let saved = batchClipboard else { return }
+        batchClipboard = nil
+        if delay == 0 { Self.restoreClipboard(saved) }
+        else { DispatchQueue.main.asyncAfter(deadline: .now() + delay) { Self.restoreClipboard(saved) } }
+    }
+
+    /// Whether `field` still has keyboard focus, so a ⌘V sent now reaches it.
+    private func isFocused(_ field: AXUIElement) -> Bool {
+        var focused: CFTypeRef?
+        guard AXUIElementCopyAttributeValue(AXUIElementCreateSystemWide(), kAXFocusedUIElementAttribute as CFString, &focused) == .success,
+              let focused, CFGetTypeID(focused) == AXUIElementGetTypeID() else { return false }
+        return CFEqual(focused as! AXUIElement, field)
+    }
+
     @objc private func replace(_ sender: NSMenuItem) {
-        guard let element, let suggestion = suggestion(for: sender), let replacement = suggestion.replacement else { return }
+        guard !isApplyingFixes, let element, let suggestion = suggestion(for: sender), let replacement = suggestion.replacement else { return }
         replaceText(in: element, range: suggestion.range, expected: suggestion.original, with: replacement)
     }
 
@@ -602,31 +654,45 @@ final class SystemWritingAssistant: NSObject, NSMenuDelegate {
 
     /// Replaces `range` only if it still contains `expected`, so a stale suggestion can never overwrite newer typing.
     /// Prefers setting the selected text (keeps the app's undo and formatting); falls back to pasting over the selection.
-    private func replaceText(in element: AXUIElement, range: NSRange, expected: String, with replacement: String) {
+    /// `done` runs once the edit has settled: at once for a direct edit or a skip, and only after a paste
+    /// fallback's ⌘V has had time to land, so a Fix All never selects the next fix under a pending paste.
+    /// `stillWanted` is checked before the delayed paste fallback; a Fix All passes its batch check.
+    private func replaceText(in element: AXUIElement, range: NSRange, expected: String, with replacement: String,
+                             inBatch: Bool = false, stillWanted: @escaping () -> Bool = { true }, done: @escaping () -> Void = {}) {
         guard let current = fieldText(of: element), NSMaxRange(range) <= (current as NSString).length,
               (current as NSString).substring(with: range) == expected else {
             report("The text changed, so that suggestion was skipped.")
-            return
+            done(); return
         }
         guard select(range, expected: expected, in: element) else {
             report("This app does not allow Nogrammerly to edit its text. Use Copy suggestion instead.")
-            return
+            done(); return
         }
         if AXUIElementSetAttributeValue(element, kAXSelectedTextAttribute as CFString, replacement as CFTypeRef) != .success {
-            paste(replacement)
+            guard isFocused(element) else { done(); return }
+            paste(replacement, inBatch: inBatch)
+            DispatchQueue.main.asyncAfter(deadline: .now() + Self.pasteSettle, execute: done)
             return
         }
         // Some apps (notably Electron) report success without changing anything; check, then paste if needed.
+        // ⌘V goes to whatever has focus, so only while this field still has it.
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.2) { [weak self] in
-            guard let self, self.fieldText(of: element) == current, self.selectedRange(of: element) == range else { return }
-            self.paste(replacement)
+            guard let self, stillWanted(), self.fieldText(of: element) == current, self.selectedRange(of: element) == range,
+                  self.isFocused(element) else { done(); return }
+            self.paste(replacement, inBatch: inBatch)
+            DispatchQueue.main.asyncAfter(deadline: .now() + Self.pasteSettle, execute: done)
         }
     }
 
+    /// How long a pasted ⌘V gets to be read by the target app before the clipboard is changed again.
+    private static let pasteSettle: TimeInterval = 0.5
+
     /// Pastes over the current selection, restoring the user's clipboard afterwards.
-    private func paste(_ string: String) {
+    /// In a Fix All the clipboard is saved once, at the batch's first paste, and restored when the batch ends.
+    private func paste(_ string: String, inBatch: Bool = false) {
         let pasteboard = NSPasteboard.general
-        let saved = pasteboard.pasteboardItems?.map { item in item.types.compactMap { type in item.data(forType: type).map { (type, $0) } } } ?? []
+        let saved = inBatch && batchClipboard != nil ? [] : Self.clipboardContents()
+        if inBatch, batchClipboard == nil { batchClipboard = saved }
         pasteboard.clearContents()
         pasteboard.setString(string, forType: .string)
         let source = CGEventSource(stateID: .combinedSessionState)
@@ -635,15 +701,23 @@ final class SystemWritingAssistant: NSObject, NSMenuDelegate {
             event?.flags = .maskCommand
             event?.post(tap: .cghidEventTap)
         }
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) {
-            pasteboard.clearContents()
-            let items = saved.map { pairs -> NSPasteboardItem in
-                let item = NSPasteboardItem()
-                for (type, data) in pairs { item.setData(data, forType: type) }
-                return item
-            }
-            if !items.isEmpty { pasteboard.writeObjects(items) }
+        guard !inBatch else { return }
+        DispatchQueue.main.asyncAfter(deadline: .now() + Self.pasteSettle) { Self.restoreClipboard(saved) }
+    }
+
+    private static func clipboardContents() -> [[(NSPasteboard.PasteboardType, Data)]] {
+        NSPasteboard.general.pasteboardItems?.map { item in item.types.compactMap { type in item.data(forType: type).map { (type, $0) } } } ?? []
+    }
+
+    private static func restoreClipboard(_ saved: [[(NSPasteboard.PasteboardType, Data)]]) {
+        let pasteboard = NSPasteboard.general
+        pasteboard.clearContents()
+        let items = saved.map { pairs -> NSPasteboardItem in
+            let item = NSPasteboardItem()
+            for (type, data) in pairs { item.setData(data, forType: type) }
+            return item
         }
+        if !items.isEmpty { pasteboard.writeObjects(items) }
     }
 
     // MARK: Accessibility helpers
