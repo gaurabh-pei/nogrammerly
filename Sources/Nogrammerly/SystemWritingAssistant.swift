@@ -38,6 +38,9 @@ final class SystemWritingAssistant: NSObject, NSMenuDelegate {
     var onOpenApp: (() -> Void)?
     var onOpenSetup: (() -> Void)?
     var onOpenSettings: (() -> Void)?
+    var onCheckForUpdates: (() -> Void)?
+    var canCheckForUpdates: (() -> Bool)?
+    var pendingUpdateVersion: (() -> String?)?
 
     var isRunning: Bool { pollTimer != nil }
     var isWaitingForAccessibility: Bool { permissionTimer != nil }
@@ -418,6 +421,10 @@ final class SystemWritingAssistant: NSObject, NSMenuDelegate {
         open.target = self
         let settings = menu.addItem(withTitle: "Settings…", action: #selector(openSettings), keyEquivalent: ",")
         settings.target = self
+        let updateTitle = pendingUpdateVersion?().map { "Update Available (v\($0))…" } ?? "Check for Updates…"
+        let checkUpdates = menu.addItem(withTitle: updateTitle, action: #selector(checkForUpdates), keyEquivalent: "")
+        checkUpdates.target = self
+        checkUpdates.isEnabled = canCheckForUpdates?() ?? false
         let setup = menu.addItem(withTitle: "Setup Guide…", action: #selector(openSetup), keyEquivalent: "")
         setup.target = self
         let quit = menu.addItem(withTitle: "Quit Nogrammerly", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
@@ -462,6 +469,7 @@ final class SystemWritingAssistant: NSObject, NSMenuDelegate {
     }
     @objc private func openApp() { onOpenApp?() }
     @objc private func openSettings() { onOpenSettings?() }
+    @objc private func checkForUpdates() { onCheckForUpdates?() }
     @objc private func toggleLaunchAtLogin() { if let message = LaunchAtLogin.toggle() { report(message) } }
     @objc private func openSetup() { onOpenSetup?() }
 

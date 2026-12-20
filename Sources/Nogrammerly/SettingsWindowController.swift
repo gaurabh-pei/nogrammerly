@@ -5,18 +5,23 @@ import NogrammerlyCore
 @MainActor
 final class SettingsWindowController: NSWindowController, NSWindowDelegate {
     private let assistant: SystemWritingAssistant
+    private let updater: UpdateManager
     private let preferences = AppPreferences()
     private let hideFromDock = NSButton(checkboxWithTitle: "Hide Nogrammerly from the Dock", target: nil, action: nil)
     private let launchAtLogin = NSButton(checkboxWithTitle: "Launch at Login", target: nil, action: nil)
     private let everywhereMode = NSButton(checkboxWithTitle: "Enable Everywhere mode", target: nil, action: nil)
+    private let automaticUpdates = NSButton(checkboxWithTitle: "Check for updates automatically", target: nil, action: nil)
+    private let checkForUpdatesButton = NSButton(title: "Check for Updates…", target: nil, action: nil)
+    private let updateDetail = NSTextField(wrappingLabelWithString: "")
     private let accessibilityStatus = NSTextField(labelWithString: "")
     private let appleIntelligenceStatus = NSTextField(labelWithString: "")
     private let message = NSTextField(labelWithString: "")
 
-    init(assistant: SystemWritingAssistant) {
+    init(assistant: SystemWritingAssistant, updater: UpdateManager) {
         self.assistant = assistant
+        self.updater = updater
         let window = NSWindow(
-            contentRect: NSRect(x: 0, y: 0, width: 500, height: 430),
+            contentRect: NSRect(x: 0, y: 0, width: 500, height: 540),
             styleMask: [.titled, .closable],
             backing: .buffered,
             defer: false
@@ -50,6 +55,14 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate {
         launchAtLogin.action = #selector(toggleLaunchAtLogin)
         everywhereMode.target = self
         everywhereMode.action = #selector(toggleEverywhereMode)
+        automaticUpdates.target = self
+        automaticUpdates.action = #selector(toggleAutomaticUpdates)
+        checkForUpdatesButton.bezelStyle = .rounded
+        checkForUpdatesButton.target = self
+        checkForUpdatesButton.action = #selector(checkForUpdates)
+        updateDetail.font = .systemFont(ofSize: 12)
+        updateDetail.textColor = .secondaryLabelColor
+        updateDetail.preferredMaxLayoutWidth = 420
 
         let dockDetail = detail("Keep Nogrammerly available from the ✦ menu-bar icon without showing it in the Dock or Command-Tab switcher. Changing this requires a restart.")
         let everywhereDetail = detail("Checks writing in TextEdit, Notes, Slack and other supported apps through Accessibility.")
@@ -70,6 +83,10 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate {
         appleRow.orientation = .vertical
         appleRow.alignment = .leading
         appleRow.spacing = 6
+        let updatesRow = NSStackView(views: [automaticUpdates, updateDetail, checkForUpdatesButton])
+        updatesRow.orientation = .vertical
+        updatesRow.alignment = .leading
+        updatesRow.spacing = 6
 
         let done = NSButton(title: "Done", target: self, action: #selector(close))
         done.keyEquivalent = "\r"
@@ -81,6 +98,7 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate {
             everywhereMode, everywhereDetail,
             separator(), accessibilityRow,
             appleRow,
+            separator(), updatesRow,
             message,
             NSView(), done
         ])
@@ -99,6 +117,7 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate {
             stack.bottomAnchor.constraint(equalTo: root.bottomAnchor),
             dockDetail.widthAnchor.constraint(equalTo: stack.widthAnchor, constant: -64),
             everywhereDetail.widthAnchor.constraint(equalTo: stack.widthAnchor, constant: -64),
+            updateDetail.widthAnchor.constraint(equalTo: stack.widthAnchor, constant: -64),
             message.widthAnchor.constraint(equalTo: stack.widthAnchor, constant: -64)
         ])
         return root
@@ -135,6 +154,23 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate {
         accessibilityStatus.textColor = hasAccessibility ? .systemGreen : .systemOrange
         appleIntelligenceStatus.stringValue = AIWriter.isAvailable ? "Apple Intelligence: available" : "Apple Intelligence: unavailable"
         appleIntelligenceStatus.textColor = AIWriter.isAvailable ? .systemGreen : .secondaryLabelColor
+        automaticUpdates.isEnabled = updater.isAvailable
+        automaticUpdates.state = updater.automaticallyChecksForUpdates ? .on : .off
+        checkForUpdatesButton.isEnabled = updater.canCheckForUpdates
+        checkForUpdatesButton.title = updater.pendingUpdateVersion.map { "Install Update (v\($0))…" } ?? "Check for Updates…"
+        if updater.isAvailable {
+            updateDetail.stringValue = "Version \(updater.currentVersion) — Update checks only fetch the release feed from GitHub; no text ever leaves your Mac."
+        } else {
+            updateDetail.stringValue = "Version \(updater.currentVersion) — Updates are only available in the packaged Nogrammerly.app bundle."
+        }
+    }
+
+    @objc private func toggleAutomaticUpdates(_ sender: NSButton) {
+        updater.automaticallyChecksForUpdates = sender.state == .on
+    }
+
+    @objc private func checkForUpdates() {
+        updater.checkForUpdates()
     }
 
     @objc private func toggleLaunchAtLogin(_ sender: NSButton) {

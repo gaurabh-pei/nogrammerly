@@ -17,6 +17,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSTableViewDataSource,
     private var suggestions: [WritingSuggestion] = []
     private var proofreadTask: Task<Void, Never>?
     private let systemAssistant = SystemWritingAssistant()
+    private let updater = UpdateManager()
     private lazy var setup = SetupWindowController(assistant: systemAssistant)
     private var settings: SettingsWindowController?
 
@@ -60,9 +61,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSTableViewDataSource,
             self?.statusLabel.stringValue = message
             self?.settings?.refresh()
         }
+        updater.onStateChange = { [weak self] in
+            self?.settings?.refresh()
+        }
         systemAssistant.onOpenApp = { [weak self] in self?.showWindow() }
         systemAssistant.onOpenSetup = { [weak self] in self?.showSetup() }
         systemAssistant.onOpenSettings = { [weak self] in self?.showSettings() }
+        systemAssistant.onCheckForUpdates = { [weak self] in self?.updater.checkForUpdates() }
+        systemAssistant.canCheckForUpdates = { [weak self] in self?.updater.canCheckForUpdates ?? false }
+        systemAssistant.pendingUpdateVersion = { [weak self] in self?.updater.pendingUpdateVersion }
         if AXIsProcessTrusted() {
             systemAssistant.start()
         } else {
@@ -178,15 +185,25 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSTableViewDataSource,
     @objc private func showSetup() { setup.present() }
 
     @objc private func showSettings() {
-        let controller = settings ?? SettingsWindowController(assistant: systemAssistant)
+        let controller = settings ?? SettingsWindowController(assistant: systemAssistant, updater: updater)
         settings = controller
         controller.present()
     }
+
+    @objc private func checkForUpdates() { updater.checkForUpdates() }
 
     @objc private func toggleLaunchAtLogin() { if let message = LaunchAtLogin.toggle() { statusLabel.stringValue = message } }
 
     func validateMenuItem(_ menuItem: NSMenuItem) -> Bool {
         if menuItem.action == #selector(toggleLaunchAtLogin) { menuItem.state = LaunchAtLogin.isEnabled ? .on : .off }
+        if menuItem.action == #selector(checkForUpdates) {
+            if let version = updater.pendingUpdateVersion {
+                menuItem.title = "Install Update (v\(version))…"
+            } else {
+                menuItem.title = "Check for Updates…"
+            }
+            return updater.canCheckForUpdates
+        }
         return true
     }
 
@@ -207,6 +224,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSTableViewDataSource,
         }
         submenu("Nogrammerly", [
             item("About Nogrammerly", #selector(NSApplication.orderFrontStandardAboutPanel(_:))),
+            item("Check for Updates…", #selector(checkForUpdates), target: self),
             item("Settings…", #selector(showSettings), ",", target: self),
             item("Setup Guide…", #selector(showSetup), target: self),
             item("Launch at Login", #selector(toggleLaunchAtLogin), target: self),

@@ -8,7 +8,7 @@ Nogrammerly runs as two processes: the app (`Nogrammerly`) and, from version 1.5
 
 ### Quick check in Terminal
 
-With Nogrammerly running, type something in any app, then run:
+With the default settings (automatic update checks off, and without clicking **Check for Updates…** during the test), type something in any app, then run:
 
 ```sh
 lsof -i -a -c Nogrammerly
@@ -27,7 +27,7 @@ Install a network monitor such as [LuLu](https://objective-see.org/products/lulu
 
 - **Apple Intelligence model downloads.** macOS downloads and updates the on-device language model itself. That traffic comes from system processes, not from Nogrammerly, and happens whether or not Nogrammerly is installed.
 - **Spell checking.** Apple's spell checker runs in a local system service (`AppleSpell`). It works offline.
-- **Checking for a new version.** Nogrammerly doesn't check for updates. New versions are on the [releases page](https://github.com/gaurabh-pei/nogrammerly/releases).
+- **Checking for a new version.** On macOS, automatic update checks are **off by default** (`SUEnableAutomaticChecks = false`), so Nogrammerly makes zero network calls on a fresh install. If you click **Check for Updates…** or turn on **Check for updates automatically** in **Settings**, [Sparkle](https://sparkle-project.org/) fetches `appcast.xml` and signed release archives from GitHub Releases only. No text or telemetry is sent. You can also download updates manually from the [releases page](https://github.com/gaurabh-pei/nogrammerly/releases).
 
 Tested on 12 Dec 2026 with Nogrammerly 1.5.1 (with Harper) on macOS 27.2: `lsof` found no sockets for either process, and a 12-second `nettop` sample while editing showed neither of them.
 
@@ -59,4 +59,4 @@ Apple explains the rule in [Configuring open access for a custom keyboard](https
 
 ## Read the code
 
-Nogrammerly is open source (MIT). It has no networking code and no analytics SDK. To confirm, search the repository for `URLSession`, `NWConnection` or `HttpClient`.
+Nogrammerly is open source (MIT). Its own code has no networking code and no analytics SDK. To confirm, search the repository for `URLSession`, `NWConnection` or `HttpClient`. The only networking library linked on macOS is [Sparkle](https://sparkle-project.org/), which stays dormant unless you check for updates manually or opt in under **Settings**.
