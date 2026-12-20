@@ -8,7 +8,7 @@ Nogrammerly runs as two processes: the app (`Nogrammerly`) and, from version 1.5
 
 ### Quick check in Terminal
 
-With Nogrammerly running, type something in any app, then run:
+With the default settings (automatic update checks off, and without clicking **Check for Updates…** during the test), type something in any app, then run:
 
 ```sh
 lsof -i -a -c Nogrammerly

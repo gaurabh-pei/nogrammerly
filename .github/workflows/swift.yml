@@ -60,11 +60,27 @@ jobs:
     if: startsWith(github.ref, 'refs/tags/v')
     needs: build
     runs-on: macos-latest
+    environment: release
+    concurrency:
+      group: release-macos-${{ github.ref }}
+      cancel-in-progress: false
     permissions:
       contents: write
+    env:
+      MACOS_SIGNING_CERT_P12: ${{ secrets.MACOS_SIGNING_CERT_P12 }}
+      MACOS_SIGNING_CERT_PASSWORD: ${{ secrets.MACOS_SIGNING_CERT_PASSWORD }}
+      NOGRAMMERLY_SIGN_IDENTITY: ${{ vars.NOGRAMMERLY_SIGN_IDENTITY || secrets.NOGRAMMERLY_SIGN_IDENTITY }}
+      SPARKLE_PUBLIC_ED_KEY: ${{ vars.SPARKLE_PUBLIC_ED_KEY || secrets.SPARKLE_PUBLIC_ED_KEY }}
+      SPARKLE_EDDSA_PRIVATE_KEY: ${{ secrets.SPARKLE_EDDSA_PRIVATE_KEY }}
 
     steps:
     - uses: actions/checkout@v4
+    - name: Validate Sparkle signing configuration
+      run: |
+        if [[ -n "$SPARKLE_EDDSA_PRIVATE_KEY" && -z "$SPARKLE_PUBLIC_ED_KEY" ]]; then
+          echo "::error::SPARKLE_EDDSA_PRIVATE_KEY is set without SPARKLE_PUBLIC_ED_KEY. Embed the matching public key before publishing signed updates."
+          exit 1
+        fi
     - name: Read harper-ls pin
       id: harper
       run: grep -E '^HARPER_(VERSION|BINARY_SHA256)=' Vendor/harper-ls/harper-ls.pin >> "$GITHUB_OUTPUT"
@@ -77,9 +93,6 @@ jobs:
       run: script/fetch_harper_ls.sh
     - name: Import signing certificate (optional)
       if: env.MACOS_SIGNING_CERT_P12 != ''
-      env:
-        MACOS_SIGNING_CERT_P12: ${{ secrets.MACOS_SIGNING_CERT_P12 }}
-        MACOS_SIGNING_CERT_PASSWORD: ${{ secrets.MACOS_SIGNING_CERT_PASSWORD }}
       run: |
         KEYCHAIN_PATH="$RUNNER_TEMP/nogrammerly-signing.keychain-db"
         CERT_PATH="$RUNNER_TEMP/nogrammerly-signing.p12"
@@ -95,17 +108,18 @@ jobs:
     - name: Build installer DMG
       env:
         NOGRAMMERLY_VERSION: ${{ github.ref_name }}
-        NOGRAMMERLY_BUNDLE_HARPER: "1"
-        NOGRAMMERLY_SIGN_IDENTITY: ${{ vars.NOGRAMMERLY_SIGN_IDENTITY || secrets.NOGRAMMERLY_SIGN_IDENTITY }}
-        SPARKLE_PUBLIC_ED_KEY: ${{ vars.SPARKLE_PUBLIC_ED_KEY || secrets.SPARKLE_PUBLIC_ED_KEY }}
       run: |
         export NOGRAMMERLY_VERSION="${NOGRAMMERLY_VERSION#v}"
+        if [[ "$(uname -m)" == "arm64" ]]; then
+          export NOGRAMMERLY_BUNDLE_HARPER=1
+        else
+          export NOGRAMMERLY_BUNDLE_HARPER=0
+        fi
         ./script/create_dmg.sh
     - name: Package Sparkle zip and appcast
       if: env.SPARKLE_EDDSA_PRIVATE_KEY != ''
       env:
         SKIP_BUILD: "1"
-        SPARKLE_EDDSA_PRIVATE_KEY: ${{ secrets.SPARKLE_EDDSA_PRIVATE_KEY }}
       run: ./script/release_sparkle.sh
     - name: Upload macOS release assets
       env:

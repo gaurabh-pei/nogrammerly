@@ -3,7 +3,7 @@ set -euo pipefail
 MODE="${1:-run}"
 APP_NAME="Nogrammerly"
 VERSION="${NOGRAMMERLY_VERSION:-1.5.3}"
-BUILD_NUMBER="${NOGRAMMERLY_BUILD_NUMBER:-$(date +%Y%m%d%H%M)}"
+BUILD_NUMBER="${NOGRAMMERLY_BUILD_NUMBER:-$(date -u +%Y%m%d%H%M%S)}"
 BUNDLE_ID="com.nogrammerly.app"
 SPARKLE_FEED_URL="${SPARKLE_FEED_URL:-https://github.com/gaurabh-pei/nogrammerly/releases/latest/download/appcast.xml}"
 SPARKLE_PUBLIC_ED_KEY="${SPARKLE_PUBLIC_ED_KEY:-}"
@@ -43,14 +43,21 @@ if [[ "${NOGRAMMERLY_BUNDLE_HARPER:-0}" == "1" ]]; then
   cp "$ROOT_DIR/Vendor/harper-ls/bin/harper-ls" "$APP_BUNDLE/Contents/Helpers/harper-ls"
   cp "$ROOT_DIR/Vendor/harper-ls/LICENSE" "$ROOT_DIR/Vendor/harper-ls/NOTICE" "$APP_BUNDLE/Contents/Resources/Harper/"
 fi
+xml_escape() {
+  python3 -c 'import html, sys; print(html.escape(sys.argv[1], quote=True), end="")' "$1"
+}
+VERSION_XML="$(xml_escape "$VERSION")"
+BUILD_NUMBER_XML="$(xml_escape "$BUILD_NUMBER")"
+SPARKLE_FEED_URL_XML="$(xml_escape "$SPARKLE_FEED_URL")"
 SPARKLE_KEY_PLIST=""
 if [[ -n "$SPARKLE_PUBLIC_ED_KEY" ]]; then
-  SPARKLE_KEY_PLIST="<key>SUPublicEDKey</key><string>$SPARKLE_PUBLIC_ED_KEY</string>"
+  SPARKLE_PUBLIC_ED_KEY_XML="$(xml_escape "$SPARKLE_PUBLIC_ED_KEY")"
+  SPARKLE_KEY_PLIST="<key>SUPublicEDKey</key><string>$SPARKLE_PUBLIC_ED_KEY_XML</string>"
 fi
 cat >"$INFO_PLIST" <<PLIST
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
-<plist version="1.0"><dict><key>CFBundleExecutable</key><string>$APP_NAME</string><key>CFBundleIconFile</key><string>Nogrammerly.icns</string><key>CFBundleIdentifier</key><string>$BUNDLE_ID</string><key>CFBundleName</key><string>$APP_NAME</string><key>CFBundleDisplayName</key><string>$APP_NAME</string><key>CFBundleShortVersionString</key><string>$VERSION</string><key>CFBundleVersion</key><string>$BUILD_NUMBER</string><key>LSApplicationCategoryType</key><string>public.app-category.productivity</string><key>NSHumanReadableCopyright</key><string>Writing checks run entirely on this Mac.</string><key>CFBundlePackageType</key><string>APPL</string><key>LSMinimumSystemVersion</key><string>14.0</string><key>NSAccessibilityUsageDescription</key><string>Nogrammerly uses Accessibility only to identify and improve text in the field you are actively writing in.</string><key>NSPrincipalClass</key><string>NSApplication</string><key>SUFeedURL</key><string>$SPARKLE_FEED_URL</string><key>SUEnableAutomaticChecks</key><false/><key>SUScheduledCheckInterval</key><integer>86400</integer>$SPARKLE_KEY_PLIST</dict></plist>
+<plist version="1.0"><dict><key>CFBundleExecutable</key><string>$APP_NAME</string><key>CFBundleIconFile</key><string>Nogrammerly.icns</string><key>CFBundleIdentifier</key><string>$BUNDLE_ID</string><key>CFBundleName</key><string>$APP_NAME</string><key>CFBundleDisplayName</key><string>$APP_NAME</string><key>CFBundleShortVersionString</key><string>$VERSION_XML</string><key>CFBundleVersion</key><string>$BUILD_NUMBER_XML</string><key>LSApplicationCategoryType</key><string>public.app-category.productivity</string><key>NSHumanReadableCopyright</key><string>Writing checks run entirely on this Mac.</string><key>CFBundlePackageType</key><string>APPL</string><key>LSMinimumSystemVersion</key><string>14.0</string><key>NSAccessibilityUsageDescription</key><string>Nogrammerly uses Accessibility only to identify and improve text in the field you are actively writing in.</string><key>NSPrincipalClass</key><string>NSApplication</string><key>SUFeedURL</key><string>$SPARKLE_FEED_URL_XML</string><key>SUEnableAutomaticChecks</key><false/><key>SUScheduledCheckInterval</key><integer>86400</integer>$SPARKLE_KEY_PLIST</dict></plist>
 PLIST
 # Sign with a stable identity so macOS keeps the Accessibility permission across rebuilds.
 # Override with NOGRAMMERLY_SIGN_IDENTITY (e.g., a Developer ID Application certificate) for notarized releases.

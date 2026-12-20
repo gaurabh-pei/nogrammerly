@@ -16,11 +16,13 @@ final class UpdateManager: NSObject, SPUStandardUserDriverDelegate {
         self.bundle = bundle
         super.init()
 
-        // Only start Sparkle when running inside a real .app bundle with a configured feed URL.
+        // Only start Sparkle when running inside a real .app bundle with both a feed URL and EdDSA public key configured.
         guard bundle === Bundle.main,
               bundle.bundleURL.pathExtension.lowercased() == "app",
               let feedURL = bundle.object(forInfoDictionaryKey: "SUFeedURL") as? String,
-              !feedURL.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
+              !feedURL.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
+              let publicKey = bundle.object(forInfoDictionaryKey: "SUPublicEDKey") as? String,
+              !publicKey.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
             return
         }
 
