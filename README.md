@@ -144,6 +144,7 @@ Open **Settings…** from the editor sidebar or the ✦ menu-bar icon. When the 
 - Turn **Everywhere mode** on or off for checks in supported apps.
 - Check Accessibility and Apple Intelligence status and open their System Settings pages.
 - Show or hide Nogrammerly in the Dock and Command-Tab switcher.
+- Check for updates via **Check for Updates…** (from the app menu, the ✦ menu-bar icon, or Settings) and optionally turn on **Check for updates automatically** (powered by [Sparkle](https://sparkle-project.org/), off by default so fresh installs make zero network calls).
 
 Nogrammerly appears in the Dock and Command-Tab by default. The ✦ menu-bar icon remains available when you hide the Dock icon, and the editor still opens on launch. Select **Quit and Reopen** to apply the Dock setting now and discard the current editor text, or **Later** to apply it on your next launch.
 
@@ -208,8 +209,16 @@ You need the Xcode Command Line Tools (Swift 5.10+). Full Xcode isn't required.
 ./script/build_and_run.sh --bundle   # build only
 ./script/build_and_run.sh --logs     # launch and stream logs
 ./script/create_dmg.sh               # build dist/Nogrammerly-Installer.dmg
+./script/release_sparkle.sh          # package dist/Nogrammerly-<version>.zip and dist/appcast.xml
 swift test                           # run the engine and app tests (also run by GitHub Actions)
 ```
+
+For release signing and Sparkle updates, set the optional environment variables:
+
+- `NOGRAMMERLY_SIGN_IDENTITY`: override the default `"Nogrammerly Local Signing"` identity (for example with a `Developer ID Application: …` certificate; hardened runtime and timestamping are enabled automatically for Developer ID identities).
+- `SPARKLE_PUBLIC_ED_KEY`: base64 EdDSA public key embedded in `Info.plist` as `SUPublicEDKey`. Generate a keypair once with `.build/artifacts/sparkle/Sparkle/bin/generate_keys` and export the private key (`generate_keys -x sparkle_eddsa.key`, store it in the `SPARKLE_EDDSA_PRIVATE_KEY` GitHub secret, and delete the temp file).
+- `SPARKLE_EDDSA_PRIVATE_KEY`: used by `script/release_sparkle.sh` (or read from Keychain when unset) to sign the release zip and generate `dist/appcast.xml`.
+- `NOGRAMMERLY_VERSION` / `NOGRAMMERLY_BUILD_NUMBER`: override the bundle short version and build number.
 
 #### Harper checker
 
