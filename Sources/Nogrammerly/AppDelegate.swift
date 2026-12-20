@@ -54,18 +54,19 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSTableViewDataSource,
       }
     }
 
-    window = NSWindow(
+    let mainWindow = NSWindow(
       contentRect: NSRect(x: 0, y: 0, width: 1220, height: 780),
       styleMask: [.titled, .closable, .miniaturizable, .resizable],
       backing: .buffered,
       defer: false
     )
 
-    window.title = "Nogrammerly"
-    window.isReleasedWhenClosed = false
-    window.center()
-    window.contentView = makeInterface()
-    window.makeKeyAndOrderFront(nil)
+    mainWindow.title = "Nogrammerly"
+    mainWindow.isReleasedWhenClosed = false
+    mainWindow.center()
+    mainWindow.contentView = makeInterface()
+    mainWindow.makeKeyAndOrderFront(nil)
+    window = mainWindow
     NSApp.activate(ignoringOtherApps: true)
     editor.string = "Hello team,\n\nI wanted to recieve your feedback on the proposal. We utilize the new workflow in order to make our approvals faster, and I think it will be very helpful!!\n\nThank you"
 
@@ -143,7 +144,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSTableViewDataSource,
     } else {
       editor.setSelectedRange(suggestion.range)
       editor.scrollRangeToVisible(suggestion.range)
-      window.makeFirstResponder(editor)
+      window?.makeFirstResponder(editor)
     }
   }
 
@@ -161,7 +162,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSTableViewDataSource,
 
   // MARK: Private
 
-  private var window: NSWindow!
+  private var window: NSWindow?
   private let editor = NSTextView()
   private let suggestionTable = NSTableView()
   private let scoreLabel = NSTextField(labelWithString: "")
@@ -184,7 +185,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSTableViewDataSource,
   private var settings: SettingsWindowController?
 
   private func showWindow() {
-    window.makeKeyAndOrderFront(nil)
+    window?.makeKeyAndOrderFront(nil)
     NSApp.activate(ignoringOtherApps: true)
   }
 

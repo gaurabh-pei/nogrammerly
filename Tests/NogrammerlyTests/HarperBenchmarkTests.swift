@@ -25,6 +25,9 @@ struct HarperBenchmarkTests {
     var all = values
     all["name"] = name
     let data = try! JSONSerialization.data(withJSONObject: all, options: [.sortedKeys])
+
+    // Opt-in benchmark harness prints machine-readable JSON lines to stdout.
+    // swiftlint:disable:next no_direct_standard_out_logs
     print("BENCH " + String(decoding: data, as: UTF8.self))
   }
 

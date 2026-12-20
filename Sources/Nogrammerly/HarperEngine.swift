@@ -12,6 +12,8 @@ import NogrammerlyCore
 /// Threading: `lint(_:deadline:)` is synchronous and may be called from the main actor. Writes go out on a serial
 /// queue and replies are read on another (`readabilityHandler`), handing results back through semaphores, so a
 /// caller only ever waits on a semaphore with its deadline, never on the pipe. Lint calls are serialized.
+// Thread safety: mutable state is synchronized by internal serial queues and locks.
+// swiftlint:disable:next no_unchecked_sendable
 final class HarperEngine: @unchecked Sendable {
 
   // MARK: Lifecycle

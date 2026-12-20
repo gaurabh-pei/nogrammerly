@@ -10,7 +10,7 @@ import Testing
 enum FakeHarper {
   /// A server in "hold" mode and the file that releases it: diagnostics for documents containing HOLD are held
   /// until `release()`, and `seen` reports that one has arrived (so the engine is now waiting on it).
-  final class Hold: @unchecked Sendable {
+  final class Hold: Sendable {
     let path = FileManager.default.temporaryDirectory.appendingPathComponent("fake-harper-release-\(UUID().uuidString)").path
 
     var seen: Bool {
@@ -252,6 +252,8 @@ struct HarperFakeServerTests {
 // MARK: - Locked
 
 /// A tiny thread-safe box for values set from notification callbacks.
+// Thread safety: `value` is only accessed while holding `lock`.
+// swiftlint:disable:next no_unchecked_sendable
 final class Locked<Value>: @unchecked Sendable {
 
   // MARK: Lifecycle
