@@ -9,6 +9,9 @@ let package = Package(
         // Shared writing engine (spelling, style rules, on-device AI); also used by the iOS app and keyboard in iOS/.
         .library(name: "NogrammerlyCore", targets: ["NogrammerlyCore"])
     ],
+    dependencies: [
+        .package(url: "https://github.com/airbnb/swift", from: "1.3.0")
+    ],
     targets: [
         .target(name: "NogrammerlyCore"),
         .executableTarget(
