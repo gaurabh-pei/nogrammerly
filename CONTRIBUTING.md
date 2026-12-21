@@ -25,13 +25,13 @@ Issues that are small and well described are labelled [**good first issue**](htt
 ./script/create_signing_identity.sh   # once: keeps the Accessibility permission across rebuilds
 ./script/build_and_run.sh             # build and launch dist/Nogrammerly.app
 swift test                            # run the tests
-swift package --allow-writing-to-package-directory format --swift-version 5.10 --paths Sources --paths Tests --paths iOS --paths Package.swift --paths script/make_artwork.swift          # auto-format
-swift package --allow-writing-to-package-directory format --lint --swift-version 5.10 --paths Sources --paths Tests --paths iOS --paths Package.swift --paths script/make_artwork.swift   # lint check
+./script/format.sh                    # auto-format Swift files
+./script/format.sh --lint             # lint check
 ```
 
 To skip the initial bulk reformat commit in `git blame`, run `git config blame.ignoreRevsFile .git-blame-ignore-revs`.
 
-You only need the Xcode Command Line Tools; full Xcode isn't required (note: on CLT-only Macs, SwiftLint needs `DYLD_FRAMEWORK_PATH=/Library/Developer/CommandLineTools/usr/lib` to load `sourcekitdInProc.framework` if invoked directly). AI features need macOS 26+ with Apple Intelligence turned on.
+You only need the Xcode Command Line Tools; full Xcode isn't required. AI features need macOS 26+ with Apple Intelligence turned on.
 
 ### iPhone and Windows
 

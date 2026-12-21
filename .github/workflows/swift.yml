@@ -21,7 +21,7 @@ jobs:
     steps:
     - uses: actions/checkout@v4
     - name: Check formatting and lint
-      run: swift package --allow-writing-to-package-directory format --lint --swift-version 5.10 --paths Sources --paths Tests --paths iOS --paths Package.swift --paths script/make_artwork.swift
+      run: ./script/format.sh --lint
 
   build:
 
