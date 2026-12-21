@@ -25,7 +25,11 @@ Issues that are small and well described are labelled [**good first issue**](htt
 ./script/create_signing_identity.sh   # once: keeps the Accessibility permission across rebuilds
 ./script/build_and_run.sh             # build and launch dist/Nogrammerly.app
 swift test                            # run the tests
+./script/format.sh                    # auto-format Swift files
+./script/format.sh --lint             # lint check
 ```
+
+To skip the initial bulk reformat commit in `git blame`, run `git config blame.ignoreRevsFile .git-blame-ignore-revs`.
 
 You only need the Xcode Command Line Tools; full Xcode isn't required. AI features need macOS 26+ with Apple Intelligence turned on.
 
@@ -38,5 +42,5 @@ You only need the Xcode Command Line Tools; full Xcode isn't required. AI featur
 
 - Keep everything on-device. Pull requests that send user text over the network won't be accepted.
 - Never read secure (password) fields.
-- Match the surrounding code style, keep changes focused, and add a test where it makes sense.
+- Match the surrounding code style (formatted with `airbnb/swift`), keep changes focused, and add a test where it makes sense.
 - Testing tip: run `.build/debug/Nogrammerly` from a terminal that has Accessibility access. It inherits that permission, so you don't need to re-grant it after each build.
