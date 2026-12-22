@@ -607,11 +607,19 @@ final class HarperEngine: @unchecked Sendable {
         let separator = Data("\r\n\r\n".utf8)
         while let headerEnd = buffer.range(of: separator) {
             let header = String(decoding: buffer[buffer.startIndex..<headerEnd.lowerBound], as: UTF8.self)
-            let length = header.components(separatedBy: "\r\n").lazy.compactMap { line -> Int? in
+            // harper-ls prints stray debug lines to stdout ("gerund_form: ...", on "looking forward to meet"), so any
+            // newline ends a line here, not only CRLF.
+            var length = header.split(whereSeparator: \.isNewline).lazy.compactMap { line -> Int? in
                 let parts = line.split(separator: ":", maxSplits: 1, omittingEmptySubsequences: false)
                 guard parts.count == 2, parts[0].trimmingCharacters(in: .whitespaces).lowercased() == "content-length" else { return nil }
                 return Int(parts[1].trimmingCharacters(in: .whitespaces))
             }.first
+            // No such line: leftover bytes of an earlier message can sit right in front of this header. Read the
+            // Content-Length after them, or that header is dropped too and so is every one after it. A message body is
+            // a JSON object, so leftovers end in "}"; the same words inside another header do not count.
+            if length == nil, let found = header.range(of: "}content-length:", options: [.caseInsensitive, .backwards]) {
+                length = Int(header[found.upperBound...].prefix { !$0.isNewline }.trimmingCharacters(in: .whitespaces))
+            }
             guard let length, (0...maxFrameBytes).contains(length) else {
                 buffer.removeSubrange(buffer.startIndex..<headerEnd.upperBound) // malformed header: drop it, keep reading
                 continue

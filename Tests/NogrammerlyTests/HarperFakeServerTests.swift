@@ -203,6 +203,39 @@ final class Locked<Value>: @unchecked Sendable {
         #expect(buffer.isEmpty)
     }
 
+    /// harper-ls prints a stray line to stdout in front of a header; no frame may be lost, however the bytes arrive.
+    @Test(arguments: [1, 7, 64, 4096]) func strayOutputBeforeHeaderLosesNothing(size: Int) {
+        let stray = Data("gerund_form: -meeting- -- verb: -meet-\n".utf8)
+        let whole = Self.frame(#"{"method":"a"}"#) + stray + Self.frame(#"{"method":"b"}"#) + stray + stray + Self.frame(#"{"method":"c"}"#)
+        var buffer = Data(), methods: [String] = []
+        for start in stride(from: 0, to: whole.count, by: size) {
+            buffer += whole[start..<min(start + size, whole.count)]
+            methods += HarperEngine.takeFrames(from: &buffer).compactMap { $0["method"] as? String }
+        }
+        #expect(methods == ["a", "b", "c"])
+        #expect(buffer.isEmpty)
+    }
+
+    /// Leftover bytes glued to the next header cost at most their own message, never the ones after it.
+    @Test func recoversFromLeftoverBytes() {
+        var buffer = Data(#"left over"}"#.utf8) + Self.frame(#"{"method":"a"}"#) + Self.frame(#"{"method":"b"}"#)
+        #expect(HarperEngine.takeFrames(from: &buffer).compactMap { $0["method"] as? String } == ["a", "b"])
+    }
+
+    /// A real Content-Length line wins over the same words inside another header.
+    @Test func otherHeadersNeverOverrideContentLength() {
+        let body = #"{"method":"a"}"#
+        for other in ["X-Original-Content-Length: 999", "X-Note: content-length: 5"] {
+            var buffer = Data("Content-Length: \(body.utf8.count)\r\n\(other)\r\n\r\n\(body)".utf8)
+            #expect(HarperEngine.takeFrames(from: &buffer).compactMap { $0["method"] as? String } == ["a"])
+            #expect(buffer.isEmpty)
+            // On its own it is a malformed header: skipped, and the frame after it still arrives.
+            buffer = Data("\(other)\r\n\r\n".utf8) + Self.frame(body)
+            #expect(HarperEngine.takeFrames(from: &buffer).compactMap { $0["method"] as? String } == ["a"])
+            #expect(buffer.isEmpty)
+        }
+    }
+
     @Test func partialFrameWaitsForTheRest() {
         let whole = Self.frame(#"{"jsonrpc":"2.0","method":"x"}"#) + Self.frame(#"{"jsonrpc":"2.0","method":"y"}"#)
         var buffer = whole.prefix(whole.count - 5)

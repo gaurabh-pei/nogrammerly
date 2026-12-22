@@ -43,6 +43,14 @@ enum HarperTestSupport {
 
 @Suite(.serialized, .enabled(if: HarperTestSupport.available, "harper-ls not found: set HARPER_LS_PATH or run script/fetch_harper_ls.sh"))
 struct HarperIntegrationTests {
+    /// harper-ls prints a debug line to stdout on "looking forward to meet"; every answer after it used to be lost.
+    @Test func answersAfterStrayDebugLine() throws {
+        let engine = try HarperTestSupport.makeEngine(); defer { engine.stop() }
+        #expect(engine.lint("I'm looking forward to meet you.", deadline: HarperTestSupport.patient()) != nil)
+        let next = try #require(engine.lint("Look at teh numbers.", deadline: HarperTestSupport.patient()))
+        #expect(next.map(\.original) == ["teh"])
+    }
+
     @Test func flagsInjectedTypoAsSpelling() throws {
         let engine = try HarperTestSupport.makeEngine(); defer { engine.stop() }
         let text = "Thanks, I wanted to recieve your feedback."
