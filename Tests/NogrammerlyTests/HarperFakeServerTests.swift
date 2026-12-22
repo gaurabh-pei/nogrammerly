@@ -229,6 +229,10 @@ final class Locked<Value>: @unchecked Sendable {
             var buffer = Data("Content-Length: \(body.utf8.count)\r\n\(other)\r\n\r\n\(body)".utf8)
             #expect(HarperEngine.takeFrames(from: &buffer).compactMap { $0["method"] as? String } == ["a"])
             #expect(buffer.isEmpty)
+            // On its own it is a malformed header: skipped, and the frame after it still arrives.
+            buffer = Data("\(other)\r\n\r\n".utf8) + Self.frame(body)
+            #expect(HarperEngine.takeFrames(from: &buffer).compactMap { $0["method"] as? String } == ["a"])
+            #expect(buffer.isEmpty)
         }
     }
 
